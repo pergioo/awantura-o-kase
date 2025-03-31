@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Answer {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  value     String
+  isCorrect Boolean
+
+  Question   Question? @relation(fields: [questionId], references: [id])
+  questionId Int?
+}
+
+model Question {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  title   String
+  answers Answer[]
+
+  Category   Category? @relation(fields: [categoryId], references: [id])
+  categoryId Int?
+  Game       Game[]
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  title     String
+  questions Question[]
+
+  Game Game[]
+}
+
+model Game {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  category           Category? @relation(fields: [categoryId], references: [id])
+  pot                Int
+  question           Question? @relation(fields: [questionId], references: [id])
+  isAnswerTime       Boolean
+  showAnswers        Boolean
+  answerEndTimestamp DateTime?
+  answerSecondsLeft  Int?
+  finished           Boolean
+
+  categoryId Int?
+  questionId Int?
+}
+
+model Player {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  name      String
+  isCapitan Boolean
+  team      Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId    Int
+}
+
+model Team {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  name      String
+  balance   Int
+  inAuction Int
+  players   Player[]
+  color     String
+}

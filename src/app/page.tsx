@@ -9,6 +9,7 @@ import { Card } from "@/components/Card";
 import { Separator } from "@/components/ui/separator";
 import { formatNumber } from "@/lib/utils";
 import Image from "next/image";
+import { CategoryDraw } from "@/components/CategoryDraw";
 
 const Page = () => {
   const {
@@ -42,6 +43,8 @@ const Page = () => {
 
   return (
     <main className="view">
+      {category && <CategoryDraw category={category?.title} />}
+
       <Image
         src={"/awok.jpg"}
         alt="Awok"

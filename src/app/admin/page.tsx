@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { useGameState, useTeamState } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "@/lib/utils";
 import { Timer } from "@/components/Timer";
+import { Track, tracks, tracksAnswers } from "@/lib/tracks";
 
 const Page = () => {
   const {
@@ -58,11 +59,84 @@ const Page = () => {
       resetAuctionPlayers: state.resetTeamsAuction,
     }))
   );
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const potRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch("/api/socket");
   }, []);
+
+  //  AUDIO LOGIC
+
+  useEffect(() => {
+    if (audioRef.current && currentTrack) {
+      audioRef.current.src = currentTrack.src;
+      if (
+        isPlaying &&
+        String(currentTrack?.id) !== audioRef.current.dataset.lastId
+      ) {
+        audioRef.current.play().catch((e) => {
+          console.error("Błąd odtwarzania:", e);
+          setIsPlaying(false);
+        });
+        audioRef.current.dataset.lastId = currentTrack.id.toString();
+      }
+    }
+  }, [currentTrack]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => setIsPlaying(false);
+
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
+
+    return () => {
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
+    };
+  }, []);
+
+  const toggleGlobalPlayPause = () => {
+    if (!audioRef.current || !currentTrack) return;
+
+    if (isPlaying) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play();
+    }
+  };
+
+  const playTrack = (track: Track) => {
+    const audio = audioRef.current;
+    if (currentTrack?.id !== track.id) {
+      setCurrentTrack(track);
+      setIsPlaying(true);
+      return;
+    }
+    if (isPlaying) {
+      audio?.pause();
+      setIsPlaying(false);
+    } else {
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play().catch((e) => {
+          console.error("Błąd odtwarzania:", e);
+        });
+      }
+      setIsPlaying(true);
+    }
+  };
+
+  // GAME LOGIC
 
   const handlePotChange = () => {
     if (gameId && potRef.current && +potRef.current.value >= 0) {
@@ -73,25 +147,51 @@ const Page = () => {
     initGame();
   };
   const handleCategoryDraw = () => {
-    if (gameId) drawCategory(gameId);
+    if (gameId) {
+      const drawing = tracks.find((t) => t.name === "drawing");
+      if (!drawing) return;
+      playTrack(drawing);
+      drawCategory(gameId);
+    }
   };
   const handleAuctionStart = () => {
-    if (gameId) initPot(gameId);
+    if (gameId) {
+      initPot(gameId);
+    }
   };
   const handleAuctionEnd = () => {
-    if (gameId) resetAuctionPlayers();
+    if (gameId) {
+      const beforeQuestion = tracks.find((t) => t.name === "before-question");
+      if (!beforeQuestion) return;
+      playTrack(beforeQuestion);
+      resetAuctionPlayers();
+    }
   };
   const handleQuestionDraw = () => {
-    if (gameId && categoryId) drawQuestion(gameId, categoryId);
+    if (gameId && categoryId) {
+      drawQuestion(gameId, categoryId);
+    }
   };
   const handleRunAnswer = (showAnswers = false) => {
-    if (gameId) runAnswering(gameId, showAnswers);
+    if (gameId) {
+      const beforeQuestion =
+        tracksAnswers[Math.floor(Math.random() * tracksAnswers.length)];
+      if (!beforeQuestion) return;
+      playTrack(beforeQuestion);
+      runAnswering(gameId, showAnswers);
+    }
   };
   const handleToggleTimer = () => {
-    if (gameId) toggleTimer(gameId);
+    if (gameId) {
+      toggleGlobalPlayPause();
+      toggleTimer(gameId);
+    }
   };
   const handleResetGame = (passPot = false) => {
-    if (gameId) resetGame(gameId, passPot);
+    if (gameId) {
+      audioRef.current?.pause();
+      resetGame(gameId, passPot);
+    }
   };
 
   const date = answerEndTimestamp
@@ -100,6 +200,26 @@ const Page = () => {
 
   return (
     <main className="view">
+      <audio ref={audioRef} />
+      <div className="flex gap-1 flex-wrap">
+        <Button onClick={toggleGlobalPlayPause}>
+          {isPlaying ? "Pauza" : "Odtwarzaj"}
+        </Button>
+        {tracks.map((track) => (
+          <Button
+            key={track.id}
+            onClick={() => playTrack(track)}
+            variant={
+              currentTrack?.id === track.id && isPlaying
+                ? "default"
+                : "secondary"
+            }
+          >
+            {track.name}
+          </Button>
+        ))}
+      </div>
+
       {!gameId && (
         <Button onClick={handleRoundStart}>Rozpocznij nową grę</Button>
       )}

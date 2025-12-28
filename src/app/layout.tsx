@@ -4,6 +4,7 @@ import "./globals.css";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
+  subsets: ["latin"],
 });
 
 const geistMono = Geist_Mono({

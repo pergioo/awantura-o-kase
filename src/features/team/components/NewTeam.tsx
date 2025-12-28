@@ -120,7 +120,7 @@ const NewTeam = () => {
           <Input type="text" {...formik.getFieldProps("name")} />
           {formik.touched.name && formik.errors.name && (
             <div className="text-xs text-destructive">
-              {formik.errors.name._errors[0]}
+              {formik.errors.name?.[0]}
             </div>
           )}
         </div>
@@ -130,7 +130,7 @@ const NewTeam = () => {
           <Input type="color" {...formik.getFieldProps("color")} />
           {formik.touched.color && formik.errors.color && (
             <div className="text-xs text-destructive">
-              {formik.errors.color._errors[0]}
+              {formik.errors.color?.[0]}
             </div>
           )}
         </div>

@@ -1,13 +1,15 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export const shuffleTab = (array: any[]) => {
-  let currentIndex = array.length;
+export const shuffledTab = <T>(tab: T[]) => {
+  const result: T[] = [];
+  const usedIndexes = new Set<number>();
 
-  while (currentIndex != 0) {
-    const randomIndex = Math.floor(Math.random() * currentIndex);
-    currentIndex--;
-    [array[currentIndex], array[randomIndex]] = [
-      array[randomIndex],
-      array[currentIndex],
-    ];
+  while (result.length < tab.length) {
+    const index = Math.floor(Math.random() * tab.length);
+
+    if (!usedIndexes.has(index)) {
+      usedIndexes.add(index);
+      result.push(tab[index]);
+    }
   }
+
+  return result;
 };

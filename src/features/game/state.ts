@@ -7,10 +7,11 @@ const socket = sockets.game;
 const useGameState = createStore<GameSlice>({
   state: (set) => {
     socket.on("settedGame", (game) => {
-      set(() => ({
-        game,
-        isCorrectAnswer: false,
-      }));
+      if (game)
+        set(() => ({
+          game,
+          isCorrectAnswer: false,
+        }));
     });
 
     socket.on("updatedPot", (pot) => {

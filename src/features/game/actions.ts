@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { ROUND_COST } from "@/lib/constans";
 import { drawNumbers } from "@/lib/drawNumbers";
 import { GameWithCategoryQuestionInclude } from "@/features/game/types";
-import { shuffleTab } from "@/lib/shuffleTab";
 
 const gameWithCategoryQuestion: GameWithCategoryQuestionInclude = {
   include: {
@@ -183,20 +182,16 @@ const runAnswering = async (gameId: number, showAnswers: boolean) =>
     if (!game) throw new Error("Taka gra nie istnieje");
     if (!game.questionId)
       throw new Error("Nie ma w tej grze wybranej kategorii.");
-    if (showAnswers) {
-      const answers = await tx.question.findUnique({
-        where: {
-          id: game.questionId,
-        },
-        select: {
-          answers: true,
-        },
-      });
-      if (!answers) throw new Error("Nie ma takiego pytania.");
-      shuffleTab(answers.answers);
-      return { game, answers: answers.answers };
-    }
-    return { game };
+    const answers = await tx.question.findUnique({
+      where: {
+        id: game.questionId,
+      },
+      select: {
+        answers: true,
+      },
+    });
+    if (!answers) throw new Error("Nie ma takiego pytania.");
+    return { game, answers: answers.answers };
   });
 
 const toggleTimer = async (gameId: number) =>

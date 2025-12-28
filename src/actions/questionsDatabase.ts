@@ -3,6 +3,7 @@ import { Answer, Category, Question } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { CategoryWithQuestionsWithAnswers } from "@/features/game/types";
+import { shuffledTab } from "@/lib/shuffleTab";
 
 type CreateCategory = Omit<Category, "createdAt" | "updatedAt" | "id">;
 type CreateQuestion = Omit<Question, "createdAt" | "updatedAt" | "id">;
@@ -13,6 +14,7 @@ const createQuestionsDatabase = async (
   password: string
 ) => {
   if (password !== "awok") throw new Error("Złe hasło.");
+
   const categories: CategoryWithQuestionsWithAnswers[] =
     JSON.parse(categoriesString);
   await prisma.$transaction(async (tx) => {
@@ -63,9 +65,18 @@ const createQuestionsDatabase = async (
       )
     );
     await tx.answer.createMany({
-      data: flatAnswers,
+      data: shuffledTab(flatAnswers),
     });
   });
 };
 
-export { createQuestionsDatabase };
+const deleteQuestionsDatabase = async (password: string) => {
+  if (password !== "awok") throw new Error("Złe hasło.");
+  await prisma.$transaction([
+    prisma.question.deleteMany(),
+    prisma.category.deleteMany(),
+    prisma.answer.deleteMany(),
+  ]);
+};
+
+export { createQuestionsDatabase, deleteQuestionsDatabase };

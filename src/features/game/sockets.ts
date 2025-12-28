@@ -14,7 +14,7 @@ import { getTeams } from "@/features/team/actions";
 
 const gameSocketEvents = ({ game, teams }: Namespaces) => {
   game.on("connection", async (socket) => {
-    console.log("✅ New connect to /game");
+    console.log("➕ Connected /game");
 
     game.emit("settedGame", await getGame());
 
@@ -61,7 +61,7 @@ const gameSocketEvents = ({ game, teams }: Namespaces) => {
     });
 
     socket.on("disconnect", () => {
-      console.log("❌ /game disconected");
+      console.log("➖ Disconected /game");
     });
   });
 };

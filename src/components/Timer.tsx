@@ -48,13 +48,7 @@ const Timer = ({ isRunned, answerEndTimestamp }: TimerProps) => {
     )}`;
   };
 
-  return (
-    <Card title="Czas do końca">
-      <div className="text-xl font-mono min-w-[120px] text-center py-2">
-        {formatTime(timeLeft)}
-      </div>
-    </Card>
-  );
+  return formatTime(timeLeft);
 };
 
 export { Timer };

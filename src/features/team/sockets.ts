@@ -12,7 +12,7 @@ import { Namespaces } from "@/app/api/socket/route";
 
 const teamSocketEvents = ({ game, teams }: Namespaces) => {
   teams.on("connection", async (socket) => {
-    console.log("✅ New connect to /teams");
+    console.log("➕ Connected /teams");
 
     teams.emit("init", await getTeams());
 
@@ -48,7 +48,7 @@ const teamSocketEvents = ({ game, teams }: Namespaces) => {
     });
 
     socket.on("disconnect", () => {
-      console.log("❌ /teams disconected");
+      console.log("➖ Disconected /teams");
     });
   });
 };

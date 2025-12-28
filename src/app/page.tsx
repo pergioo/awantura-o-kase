@@ -7,6 +7,8 @@ import { useShallow } from "zustand/react/shallow";
 import { Timer } from "@/components/Timer";
 import { Card } from "@/components/Card";
 import { Separator } from "@/components/ui/separator";
+import { formatNumber } from "@/lib/utils";
+import Image from "next/image";
 
 const Page = () => {
   const {
@@ -40,31 +42,45 @@ const Page = () => {
 
   return (
     <main className="view">
-      <b>Awantura o kase</b>
-      <div className="flex flex-col gap-4 justify-center items-center">
-        <Card title="Kategoria">
-          <b>{category?.title || "Brak"}</b>
-        </Card>
-        <Card title="Pula">
-          <b>{pot || 0}</b>
-        </Card>
-        <Card title="Pytanie">
-          <b>{question?.title || "Brak"}</b>
-        </Card>
-        <Card title="Podpowiedzi">
-          {showAnswers &&
-            answers?.map((answer, index) => (
-              <div key={`ANSWER_${index}`} className="flex items-center gap-1">
-                <span className="text-xs">{index + 1})</span>
-                <span>{answer.value}</span>
-              </div>
-            ))}
-        </Card>
-        <Timer isRunned={isAnswerTime} answerEndTimestamp={date} />
-      </div>
+      <Image
+        src={"/awok.jpg"}
+        alt="Awok"
+        width={300}
+        height={200}
+        className="rounded-md mb-4"
+      />
+
+      <Teams />
 
       <Separator />
-      <Teams />
+
+      <div className="flex flex-col gap-3 w-full">
+        <div className="grid gap-3 w-full sm:grid-cols-3">
+          <Card title="Kategoria">
+            <b>{category?.title || "Brak"}</b>
+          </Card>
+          <Card title="Pula">
+            <b>{pot ? formatNumber(pot) : 0} PLN</b>
+          </Card>
+          <Card title="Czas do końca">
+            <b>
+              <Timer isRunned={isAnswerTime} answerEndTimestamp={date} />
+            </b>
+          </Card>
+        </div>
+        <Card title="Pytanie">
+          <b>{question?.title || "Brak"}</b>
+          {answers && showAnswers && (
+            <div>
+              <ol className="list-inside list-decimal">
+                {answers.map((answer, index) => (
+                  <li key={`ANSWER_${index}`}>{answer.value}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </Card>
+      </div>
     </main>
   );
 };

@@ -18,7 +18,7 @@ interface Namespaces {
 
 const GET = () => {
   if (!io) {
-    console.log("🎉 Server started!");
+    console.log("✅ Server started!");
 
     const httpServer: NetServer = createServer();
     io = new Server(httpServer, {
@@ -36,7 +36,7 @@ const GET = () => {
     gameSocketEvents(namespaces);
 
     httpServer.listen(3001, "0.0.0.0", () =>
-      console.log("🚀 WebSocket started on port 3001")
+      console.log("✅ WebSocket started on port 3001")
     );
   }
   return new NextResponse();

@@ -8,8 +8,7 @@ import type { TeamWithPlayers } from "@/features/team/types";
 import { Button } from "@/components/ui/button";
 import { useGameState, useTeamState } from "@/store";
 import { Input } from "@/components/ui/input";
-import { ROUND_COST } from "@/lib/constans";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 const Team = ({
   team: { balance, color, id, inAuction, players, name },
@@ -31,8 +30,6 @@ const Team = ({
 
   const [newBalance, setNewBalance] = useState(0);
   const [newInAuction, setNewInAuction] = useState(0);
-
-  const isDisabled = balance <= ROUND_COST;
 
   const handleDeleteTeam = () => {
     deleteTeam(id);
@@ -60,11 +57,8 @@ const Team = ({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 border-2 p-4 rounded-md relative",
-        isDisabled &&
-          (isAdmin
-            ? "border-destructive bg-transparent"
-            : "*:opacity-25 bg-gray-100 border-0")
+        "flex flex-col gap-2 border-2 py-2.5 px-3 rounded-lg relative",
+        isAdmin && "border-destructive bg-transparent"
       )}
       style={{
         borderColor: color,
@@ -91,24 +85,8 @@ const Team = ({
         )}
       </div>
       <div>
-        <p className="text-xs">Członkowie</p>
-        <div className="flex gap-1 flex-wrap mt-1">
-          {players.map((player, index) => (
-            <span
-              key={`TEAM_${id}_MEMBER_${index}`}
-              className="inline-flex bg-white w-fit px-2 py-1 rounded gap-1 border"
-            >
-              {player.isCapitan && (
-                <StarIcon className="size-5 text-yellow-300" />
-              )}
-              {player.name}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div>
         <p className="text-xs">Budżet</p>
-        <b>{balance} PLN</b>
+        <b>{formatNumber(balance)} PLN</b>
         {isAdmin && (
           <div className="flex gap-1 items-center">
             <Input
@@ -123,8 +101,8 @@ const Team = ({
         )}
       </div>
       <div>
-        <p className="text-xs"> Licytacja</p>
-        <b>{inAuction} PLN</b>
+        <p className="text-xs">Licytacja</p>
+        <b>{formatNumber(inAuction)} PLN</b>
         {isAdmin && (
           <div className="flex gap-1">
             <Input
@@ -139,6 +117,24 @@ const Team = ({
           </div>
         )}
       </div>
+      {!!players?.length && (
+        <div>
+          <p className="text-xs">Członkowie</p>
+          <div className="flex gap-1 flex-wrap mt-1">
+            {players.map((player, index) => (
+              <span
+                key={`TEAM_${id}_MEMBER_${index}`}
+                className="inline-flex bg-white w-fit px-2 py-1 items-center rounded gap-1 border text-xs"
+              >
+                {player.isCapitan && (
+                  <StarIcon className="size-3 text-yellow-300" />
+                )}
+                {player.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <div
         className="-z-10 absolute w-full h-full left-0 top-0 opacity-5"
         style={{

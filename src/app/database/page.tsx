@@ -2,17 +2,52 @@
 import { ChangeEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { createQuestionsDatabase } from "@/actions/questionsDatabase";
+import {
+  createQuestionsDatabase,
+  deleteQuestionsDatabase,
+} from "@/actions/questionsDatabase";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
 const Page = () => {
   const [input, setInput] = useState("");
-  const [textarea, setTextarea] = useState("");
+  const [textarea, setTextarea] = useState(
+    `Stwórz pytania i odpowiedzi według wzoru poniżej. Pytania pisz tak, aby można było odpowiadać na nie bez odpowiedzi (one mogą służyć doperio póżniej, jako opcjonalna podpowiedź). Odpowiedzi niech mają podobną długość, aby nie sugerować odpowiedzi. Niech pytania będą trudne, ale bez przesady. Oto wzór: ${JSON.stringify(
+      [
+        {
+          title: "",
+          questions: [
+            {
+              title: "",
+              answers: [
+                { value: "", isCorrect: false },
+                { value: "", isCorrect: false },
+                { value: "", isCorrect: false },
+                { value: "", isCorrect: false },
+              ],
+            },
+          ],
+        },
+      ]
+    )}`
+  );
 
-  const handleSubmit = async () => {
-    await createQuestionsDatabase(textarea, input);
-    setInput("");
+  const createDatabase = async () => {
+    try {
+      await createQuestionsDatabase(textarea, input);
+      setInput("");
+      alert("Zaktualizowano.");
+    } catch (err) {
+      alert(`Nie udało się. ${err}`);
+    }
+  };
+  const deleteDatabase = async () => {
+    try {
+      await deleteQuestionsDatabase(input);
+      alert("Baza danych usunięta.");
+    } catch (err) {
+      alert(`Nie udało się. ${err}`);
+    }
   };
 
   const handlePasswordChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -32,7 +67,10 @@ const Page = () => {
       />
       <div className="h-fit shrink-0 flex gap-2">
         <Input type="password" value={input} onChange={handlePasswordChange} />
-        <Button onClick={handleSubmit}>Dodaj bazę</Button>
+        <Button onClick={createDatabase}>Dodaj bazę</Button>
+        <Button variant={"destructive"} onClick={deleteDatabase}>
+          Usuń obecną bazę
+        </Button>
       </div>
     </main>
   );

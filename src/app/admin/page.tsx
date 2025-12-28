@@ -148,9 +148,16 @@ const Page = () => {
   };
   const handleCategoryDraw = () => {
     if (gameId) {
-      const drawing = tracks.find((t) => t.name === "drawing");
-      if (!drawing) return;
-      playTrack(drawing);
+      const drawingAudio = tracks.find((t) => t.name === "drawing");
+      if (!drawingAudio) return;
+      playTrack(drawingAudio);
+      setTimeout(() => {
+        const beforeQuestionAudio = tracks.find(
+          (t) => t.name === "before-question"
+        );
+        if (!beforeQuestionAudio) return;
+        playTrack(beforeQuestionAudio);
+      }, 16000);
       drawCategory(gameId);
     }
   };
@@ -161,9 +168,6 @@ const Page = () => {
   };
   const handleAuctionEnd = () => {
     if (gameId) {
-      const beforeQuestion = tracks.find((t) => t.name === "before-question");
-      if (!beforeQuestion) return;
-      playTrack(beforeQuestion);
       resetAuctionPlayers();
     }
   };
@@ -174,10 +178,10 @@ const Page = () => {
   };
   const handleRunAnswer = (showAnswers = false) => {
     if (gameId) {
-      const beforeQuestion =
+      const answerAudio =
         tracksAnswers[Math.floor(Math.random() * tracksAnswers.length)];
-      if (!beforeQuestion) return;
-      playTrack(beforeQuestion);
+      if (!answerAudio) return;
+      playTrack(answerAudio);
       runAnswering(gameId, showAnswers);
     }
   };

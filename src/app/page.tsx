@@ -53,10 +53,6 @@ const Page = () => {
         className="rounded-md mb-4"
       />
 
-      <Teams />
-
-      <Separator />
-
       <div className="flex flex-col gap-3 w-full">
         <div className="grid gap-3 w-full sm:grid-cols-3">
           <Card title="Kategoria">
@@ -84,6 +80,8 @@ const Page = () => {
           )}
         </Card>
       </div>
+      <Separator />
+      <Teams />
     </main>
   );
 };

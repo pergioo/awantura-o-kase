@@ -1,68 +1,54 @@
 import {
-  updatePot,
   drawCategory,
-  initPot,
   drawQuestion,
-  runAnswering,
-  toggleTimer,
-  resetGame,
-  initGame,
+  finishRound,
   getGame,
+  initGame,
+  initPot,
+  revealAnswer,
+  runAnswering,
+  setShowAnswers,
+  toggleTimer,
+  updatePot,
 } from "@/features/game/actions";
-import { Namespaces } from "@/app/api/socket/route";
+import type { Namespaces } from "@/app/api/socket/route";
 import { getTeams } from "@/features/team/actions";
+import { safe } from "@/lib/safeHandler";
 
 const gameSocketEvents = ({ game, teams }: Namespaces) => {
+  // Po każdej zmianie wysyłamy cały stan - ekrany nie mogą się rozjechać.
+  const broadcast = async () => {
+    game.emit("game", await getGame(), Date.now());
+    teams.emit("init", await getTeams());
+  };
+
   game.on("connection", async (socket) => {
-    console.log("➕ Connected /game");
+    const run = <A extends unknown[]>(action: (...args: A) => Promise<unknown>) =>
+      safe(socket, async (...args: A) => {
+        await action(...args);
+        await broadcast();
+      });
 
-    game.emit("settedGame", await getGame());
+    socket.on("initGame", run(initGame));
+    socket.on("updatePot", run(updatePot));
+    socket.on("initPot", run(initPot));
+    socket.on("drawQuestion", run(drawQuestion));
+    socket.on("runAnswering", run(runAnswering));
+    socket.on("setShowAnswers", run(setShowAnswers));
+    socket.on("toggleTimer", run(toggleTimer));
+    socket.on("revealAnswer", run(revealAnswer));
+    socket.on("finishRound", run(finishRound));
+    socket.on(
+      "drawCategory",
+      run(async (gameId: number) => {
+        const { winner, categories } = await drawCategory(gameId);
+        game.emit("categoryDrawn", winner, categories);
+      })
+    );
 
-    socket.on("updatePot", async (gameId, pot) => {
-      const res = await updatePot(gameId, pot);
-      game.emit("updatedPot", res.pot);
-    });
-
-    socket.on("initGame", async () => {
-      const createdGame = await initGame();
-      game.emit("settedGame", createdGame);
-    });
-
-    socket.on("drawCategory", async (gameId) => {
-      const res = await drawCategory(gameId);
-      game.emit("drawedCategory", res.winner, res.rest);
-    });
-
-    socket.on("initPot", async (gameId) => {
-      const { pot } = await initPot(gameId);
-      const updatedTeams = await getTeams();
-      teams?.emit("init", updatedTeams);
-      game.emit("updatedPot", pot);
-    });
-
-    socket.on("drawQuestion", async (gameId, categoryId) => {
-      const question = await drawQuestion(gameId, categoryId);
-      game.emit("drawedQuestion", question);
-    });
-
-    socket.on("runAnswering", async (gameId, showAnswers) => {
-      const res = await runAnswering(gameId, showAnswers);
-      game.emit("runnedAnswering", res.game, res.answers);
-    });
-
-    socket.on("toggleTimer", async (gameId) => {
-      const updatedGame = await toggleTimer(gameId);
-      game.emit("toggledTimer", updatedGame);
-    });
-
-    socket.on("resetGame", async (gameId, passPot) => {
-      const updatedGame = await resetGame(gameId, passPot);
-      game.emit("settedGame", updatedGame);
-    });
-
-    socket.on("disconnect", () => {
-      console.log("➖ Disconected /game");
-    });
+    await safe(socket, async () => {
+      socket.emit("game", await getGame(), Date.now());
+    })();
   });
 };
 

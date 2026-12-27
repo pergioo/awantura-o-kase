@@ -1,4 +1,4 @@
-import { GameSlice } from "@/features/game/types";
+import type { GameSlice } from "@/features/game/types";
 import { sockets } from "@/lib/socket";
 import { createStore } from "@/store/createStore";
 
@@ -6,125 +6,37 @@ const socket = sockets.game;
 
 const useGameState = createStore<GameSlice>({
   state: (set) => {
-    socket.on("settedGame", (game) => {
-      if (game)
-        set(() => ({
-          game,
-          isCorrectAnswer: false,
-        }));
-    });
-
-    socket.on("updatedPot", (pot) => {
-      set((state) => {
-        if (!state.game) return state;
-        return {
-          game: {
-            ...state.game,
-            pot,
-          },
-        };
-      });
-    });
-
-    socket.on("drawedCategory", (winCategory, restCategories) => {
-      set((state) => {
-        if (!state.game) return state;
-        return {
-          game: {
-            ...state.game,
-            category: winCategory,
-            categoryId: winCategory.id,
-          },
-          drawingCategories: restCategories,
-        };
-      });
-    });
-
-    socket.on("drawedQuestion", (question) => {
-      set((state) => {
-        if (!state.game) return state;
-        return {
-          game: {
-            ...state.game,
-            question: {
-              ...question,
-              answers: [],
-            },
-          },
-        };
-      });
-    });
-
-    socket.on("runnedAnswering", (game, answers) => {
-      set((state) => {
-        if (!state.game || !state.game.question) return state;
-        const newGame = {
-          ...state.game,
-          ...game,
-        };
-        if (!answers) return { game: newGame };
-        return {
-          game: {
-            ...newGame,
-            question: {
-              ...state.game.question,
-              answers,
-            },
-          },
-        };
-      });
-    });
-
-    socket.on("toggledTimer", (game) => {
-      set((state) => {
-        if (!state.game) return state;
-        return {
-          game: {
-            ...state.game,
-            ...game,
-          },
-        };
-      });
-    });
-
-    socket.on("showedCorrectAnswer", () => {
-      set(() => ({
-        isCorrectAnswer: true,
-      }));
-    });
+    socket.on("connect", () => set({ connected: true }));
+    socket.on("disconnect", () => set({ connected: false }));
+    socket.on("game", (game, serverNow) =>
+      set({ game, clockOffset: serverNow - Date.now() })
+    );
+    socket.on("categoryDrawn", (winner, categories) =>
+      set({ draw: { key: Date.now(), winner, categories } })
+    );
+    socket.on("errorMessage", (error) => set({ error }));
+    sockets.teams.on("errorMessage", (error) => set({ error }));
 
     return {
-      drawingCategories: [],
       game: null,
-      isCorrectAnswer: false,
+      draw: null,
+      clockOffset: 0,
+      connected: false,
+      error: null,
 
-      initGame: () => {
-        socket.emit("initGame");
-      },
-      updatePot: (gameId, pot) => {
-        socket.emit("updatePot", gameId, pot);
-      },
-      drawCategory: (gameId) => {
-        socket.emit("drawCategory", gameId);
-      },
-      initPot: (gameId) => {
-        socket.emit("initPot", gameId);
-      },
-      drawQuestion: (gameId, categoryId) => {
-        socket.emit("drawQuestion", gameId, categoryId);
-      },
-      runAnswering: (gameId, showAnswers) => {
-        socket.emit("runAnswering", gameId, showAnswers);
-      },
-      toggleTimer: (gameId) => {
-        socket.emit("toggleTimer", gameId);
-      },
-      showCorrectAnswer: () => {
-        socket.emit("showedCorrectAnswer");
-      },
-      resetGame: (gameId, passPot = false) => {
-        socket.emit("resetGame", gameId, passPot);
-      },
+      initGame: () => socket.emit("initGame"),
+      updatePot: (gameId, pot) => socket.emit("updatePot", gameId, pot),
+      drawCategory: (gameId) => socket.emit("drawCategory", gameId),
+      initPot: (gameId) => socket.emit("initPot", gameId),
+      drawQuestion: (gameId) => socket.emit("drawQuestion", gameId),
+      runAnswering: (gameId) => socket.emit("runAnswering", gameId),
+      setShowAnswers: (gameId, show) =>
+        socket.emit("setShowAnswers", gameId, show),
+      toggleTimer: (gameId) => socket.emit("toggleTimer", gameId),
+      revealAnswer: (gameId) => socket.emit("revealAnswer", gameId),
+      finishRound: (gameId, options) =>
+        socket.emit("finishRound", gameId, options),
+      clearError: () => set({ error: null }),
     };
   },
 });

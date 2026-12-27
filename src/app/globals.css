@@ -4,6 +4,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Rzutnik / TV / monitor: cały widok graczy mieści się w jednym ekranie. */
+@custom-variant tv (@media (min-width: 1024px) and (min-height: 600px) and (orientation: landscape));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -80,24 +83,24 @@
 }
 
 .dark {
-  --background: oklch(0.13 0.028 261.692);
+  --background: oklch(0.14 0.03 265);
   --foreground: oklch(0.985 0.002 247.839);
-  --card: oklch(0.21 0.034 264.665);
+  --card: oklch(0.2 0.035 265);
   --card-foreground: oklch(0.985 0.002 247.839);
-  --popover: oklch(0.21 0.034 264.665);
+  --popover: oklch(0.2 0.035 265);
   --popover-foreground: oklch(0.985 0.002 247.839);
-  --primary: oklch(0.928 0.006 264.531);
-  --primary-foreground: oklch(0.21 0.034 264.665);
-  --secondary: oklch(0.278 0.033 256.848);
+  --primary: oklch(0.84 0.16 85);
+  --primary-foreground: oklch(0.18 0.04 265);
+  --secondary: oklch(0.27 0.04 265);
   --secondary-foreground: oklch(0.985 0.002 247.839);
   --muted: oklch(0.278 0.033 256.848);
   --muted-foreground: oklch(0.707 0.022 261.325);
   --accent: oklch(0.278 0.033 256.848);
   --accent-foreground: oklch(0.985 0.002 247.839);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: oklch(1 0 0 / 14%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --ring: oklch(0.84 0.16 85);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -121,7 +124,28 @@
     @apply bg-background text-foreground;
   }
 
+  .dark {
+    color-scheme: dark;
+  }
+
   .view {
-    @apply max-w-5xl mx-auto p-4 flex flex-col w-full py-10 justify-center items-center gap-6;
+    @apply max-w-6xl mx-auto px-4 flex flex-col w-full min-h-dvh pt-4 pb-24 items-center gap-4;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply flex flex-col items-center justify-center gap-1 rounded-xl border bg-card p-4 text-center;
+  }
+
+  .label {
+    @apply text-muted-foreground text-xs font-semibold uppercase tracking-widest;
+  }
+}
+
+/* Wszystkie wymiary w rem skalują się z ekranem (720p, 1080p, 4K...). */
+@media (min-width: 1024px) and (min-height: 600px) and (orientation: landscape) {
+  html:has(.stage) {
+    font-size: min(1.15vw, 2vh);
   }
 }

@@ -1,259 +1,213 @@
-import { Game } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { ROUND_COST } from "@/lib/constans";
-import { drawNumbers } from "@/lib/drawNumbers";
-import { GameWithCategoryQuestionInclude } from "@/features/game/types";
+import { ANSWER_SECONDS, ROUND_COST } from "@/lib/constans";
+import { GameError } from "@/lib/errors";
 
-const gameWithCategoryQuestion: GameWithCategoryQuestionInclude = {
-  include: {
-    category: true,
-    question: {
-      include: {
-        answers: true,
-      },
-    },
-  },
+const include = {
+  category: true,
+  question: { include: { answers: { orderBy: { id: "asc" } } } },
+} satisfies Prisma.GameInclude;
+
+const getGame = () =>
+  prisma.game.findFirst({
+    where: { finished: false },
+    orderBy: { id: "desc" },
+    include,
+  });
+
+const createGame = (tx: Prisma.TransactionClient, pot = 0) =>
+  tx.game.create({
+    data: { pot, isAnswerTime: false, showAnswers: false, finished: false },
+  });
+
+const findActiveGame = async (
+  tx: Prisma.TransactionClient,
+  gameId: number
+) => {
+  const game = await tx.game.findUnique({ where: { id: gameId } });
+  if (!game || game.finished) throw new GameError("Ta runda już się skończyła.");
+  return game;
 };
 
-const getGame = async () =>
-  await prisma.game.findFirst({
-    where: {
-      finished: false,
-    },
-    include: {
-      ...gameWithCategoryQuestion.include,
-    },
+const initGame = () =>
+  prisma.$transaction(async (tx) => {
+    const active = await tx.game.findFirst({ where: { finished: false } });
+    if (!active) await createGame(tx);
   });
 
-const initGame = async (initPot = 0) =>
-  await prisma.game.create({
-    data: {
-      pot: initPot,
-      isAnswerTime: false,
-      showAnswers: false,
-      finished: false,
-    },
-    include: {
-      ...gameWithCategoryQuestion.include,
-    },
+const updatePot = (gameId: number, pot: number) =>
+  prisma.$transaction(async (tx) => {
+    if (!Number.isInteger(pot) || pot < 0)
+      throw new GameError("Pula musi być liczbą całkowitą, minimum 0.");
+    await findActiveGame(tx, gameId);
+    await tx.game.update({ where: { id: gameId }, data: { pot } });
   });
 
-const updatePot = async (gameId: number, pot: number) =>
-  await prisma.game.update({
-    where: {
-      id: gameId,
-    },
-    data: {
-      pot,
-    },
-    select: {
-      pot: true,
-    },
-  });
+const drawCategory = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (game.questionId)
+      throw new GameError("Pytanie jest już wylosowane w tej rundzie.");
 
-const drawCategory = async (gameId: number) =>
-  await prisma.$transaction(async (tx) => {
-    const categories = await tx.category.findMany({
-      select: { id: true },
+    // Na taśmie są wszystkie kategorie z bazy, ale wygrać może tylko taka,
+    // w której zostały niewykorzystane pytania.
+    const categories = await tx.category.findMany();
+    const available = await tx.category.findMany({
+      where: { questions: { some: { Game: { none: {} } } } },
     });
+    if (!available.length)
+      throw new GameError("Brak kategorii z niewykorzystanymi pytaniami.");
 
-    const candidatesCount = Math.min(categories.length, 10);
-    const candidatesIndexes = drawNumbers(
-      0,
-      categories.length - 1,
-      candidatesCount
-    );
-    const ids = candidatesIndexes.map((index) => categories[index].id);
-    const drawedCategories = await tx.category.findMany({
-      where: {
-        id: {
-          in: ids,
-        },
-      },
-    });
-
-    const winnerIndex = Math.floor(Math.random() * candidatesCount);
-    const winner = drawedCategories[winnerIndex];
-    const rest = drawedCategories.splice(winnerIndex, 1);
-
+    const winner = available[Math.floor(Math.random() * available.length)];
     await tx.game.update({
       where: { id: gameId },
-      data: {
-        categoryId: winner.id,
-      },
+      data: { categoryId: winner.id },
     });
 
     return {
-      winner,
-      rest,
+      winner: winner.title,
+      categories: categories.map((category) => category.title),
     };
   });
 
-const initPot = async (gameId: number) =>
-  await prisma.$transaction(async (tx) => {
-    const eligibleTeamsWhere = {
-      balance: { gt: ROUND_COST },
-    };
+/** Pobiera wpisowe od drużyn, które na nie stać. Raz na rundę. */
+const initPot = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (game.entryPaid)
+      throw new GameError("Wpisowe w tej rundzie zostało już pobrane.");
 
-    const teamsCount = await tx.team.count({
-      where: eligibleTeamsWhere,
-      orderBy: {
-        createdAt: "asc",
-      },
-    });
-
-    const pot = teamsCount * ROUND_COST;
-
-    const updatedGame = await tx.game.update({
-      where: {
-        id: gameId,
-      },
-      data: {
-        pot: {
-          increment: pot,
-        },
-      },
-      select: {
-        pot: true,
-      },
-    });
+    const where = { balance: { gte: ROUND_COST } };
+    const teamsCount = await tx.team.count({ where });
+    if (!teamsCount)
+      throw new GameError("Żadna drużyna nie ma środków na wpisowe.");
 
     await tx.team.updateMany({
-      where: eligibleTeamsWhere,
+      where,
       data: {
-        balance: {
-          decrement: ROUND_COST,
-        },
-        inAuction: {
-          increment: ROUND_COST,
-        },
+        balance: { decrement: ROUND_COST },
+        inAuction: { increment: ROUND_COST },
       },
     });
-
-    return { pot: updatedGame.pot };
+    await tx.game.update({
+      where: { id: gameId },
+      data: { entryPaid: true, pot: { increment: teamsCount * ROUND_COST } },
+    });
   });
 
-const drawQuestion = async (gameId: number, categoryId: number) =>
-  await prisma.$transaction(async (tx) => {
-    const category = await tx.category.findUnique({
-      where: { id: categoryId },
-      select: {
-        questions: {
-          select: {
-            id: true,
-          },
-        },
-      },
+const drawQuestion = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (!game.categoryId) throw new GameError("Najpierw wylosuj kategorię.");
+    if (game.answerEndTimestamp)
+      throw new GameError("Odpowiadanie już się rozpoczęło.");
+
+    const questions = await tx.question.findMany({
+      where: { categoryId: game.categoryId, Game: { none: {} } },
+      select: { id: true },
     });
-    if (!category) throw new Error("Taka kategoria nie istnieje.");
-    const { questions } = category;
-    const drawedQuestionId =
-      questions[Math.round(Math.random() * questions.length)].id;
-    const drawedQuestion = await tx.question.findUnique({
-      where: { id: drawedQuestionId },
+    if (!questions.length)
+      throw new GameError("W tej kategorii nie ma już nowych pytań.");
+
+    const { id } = questions[Math.floor(Math.random() * questions.length)];
+    await tx.game.update({
+      where: { id: gameId },
+      data: { questionId: id, showAnswers: false },
     });
-    if (!drawedQuestion) throw new Error("Takie pytanie nie istnieje.");
+  });
+
+/** Uruchamia (lub restartuje) czas na odpowiedź. */
+const runAnswering = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
 
     await tx.game.update({
       where: { id: gameId },
       data: {
-        questionId: drawedQuestion.id,
-      },
-    });
-
-    return drawedQuestion;
-  });
-
-const runAnswering = async (gameId: number, showAnswers: boolean) =>
-  await prisma.$transaction(async (tx) => {
-    const currentDate = new Date();
-    currentDate.setMinutes(currentDate.getMinutes() + 1);
-    const game = await tx.game.update({
-      where: {
-        id: gameId,
-      },
-      data: {
         isAnswerTime: true,
-        showAnswers,
-        answerEndTimestamp: currentDate,
+        answerRevealed: false,
+        answerSecondsLeft: null,
+        answerEndTimestamp: new Date(Date.now() + ANSWER_SECONDS * 1000),
       },
     });
-    if (!game) throw new Error("Taka gra nie istnieje");
-    if (!game.questionId)
-      throw new Error("Nie ma w tej grze wybranej kategorii.");
-    const answers = await tx.question.findUnique({
-      where: {
-        id: game.questionId,
-      },
-      select: {
-        answers: true,
-      },
-    });
-    if (!answers) throw new Error("Nie ma takiego pytania.");
-    return { game, answers: answers.answers };
   });
 
-const toggleTimer = async (gameId: number) =>
-  await prisma.$transaction(async (tx) => {
-    const game = await tx.game.findUnique({ where: { id: gameId } });
-    if (!game) throw new Error("Gra nie istnieje.");
-    let response: Game;
+const setShowAnswers = (gameId: number, showAnswers: boolean) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
+    await tx.game.update({ where: { id: gameId }, data: { showAnswers } });
+  });
 
+const toggleTimer = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
     if (!game.answerEndTimestamp)
-      throw new Error("Odpowiedź nie wystartowała.");
-    if (game.isAnswerTime) {
-      const answerDate = new Date(game.answerEndTimestamp);
-      const currentDate = new Date();
-      const leftTime = Math.floor(
-        (answerDate.getTime() - currentDate.getTime()) / 1000
-      );
+      throw new GameError("Odpowiadanie jeszcze nie wystartowało.");
 
-      response = await tx.game.update({
-        where: {
-          id: gameId,
-        },
-        data: {
-          isAnswerTime: false,
-          answerSecondsLeft: leftTime,
-        },
+    if (game.isAnswerTime) {
+      const left = Math.ceil(
+        (game.answerEndTimestamp.getTime() - Date.now()) / 1000
+      );
+      await tx.game.update({
+        where: { id: gameId },
+        data: { isAnswerTime: false, answerSecondsLeft: Math.max(0, left) },
       });
     } else {
-      if (!game.answerSecondsLeft) throw new Error("Runda dalej trwa.");
-      const answerDate = new Date();
-      answerDate.setSeconds(answerDate.getSeconds() + game.answerSecondsLeft);
-
-      response = await tx.game.update({
-        where: {
-          id: gameId,
-        },
+      if (!game.answerSecondsLeft)
+        throw new GameError("Czas już minął. Możesz go zrestartować.");
+      await tx.game.update({
+        where: { id: gameId },
         data: {
           isAnswerTime: true,
-          answerEndTimestamp: answerDate,
           answerSecondsLeft: null,
+          answerEndTimestamp: new Date(
+            Date.now() + game.answerSecondsLeft * 1000
+          ),
         },
       });
     }
-
-    return response;
   });
 
-const resetGame = async (gameId: number, passPot: boolean) => {
-  const oldGame = await prisma.game.update({
-    where: {
-      id: gameId,
-    },
-    data: {
-      finished: true,
-    },
-    select: {
-      pot: true,
-    },
+const revealAnswer = (gameId: number) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
+    await tx.game.update({
+      where: { id: gameId },
+      data: {
+        answerRevealed: true,
+        showAnswers: true,
+        isAnswerTime: false,
+        answerSecondsLeft: 0,
+      },
+    });
   });
-  if (!oldGame) throw new Error("Gra nie istnieje.");
 
-  return await initGame(passPot ? oldGame.pot : undefined);
-};
+/**
+ * Kończy rundę i zaczyna nową.
+ * winnerId - pula trafia do tej drużyny,
+ * passPot  - pula przechodzi dalej,
+ * w przeciwnym razie pula przepada.
+ */
+const finishRound = (
+  gameId: number,
+  { winnerId, passPot }: { winnerId?: number; passPot?: boolean }
+) =>
+  prisma.$transaction(async (tx) => {
+    const game = await findActiveGame(tx, gameId);
+    if (winnerId) {
+      await tx.team.update({
+        where: { id: winnerId },
+        data: { balance: { increment: game.pot } },
+      });
+    }
+    await tx.team.updateMany({ data: { inAuction: 0 } });
+    await tx.game.update({ where: { id: gameId }, data: { finished: true } });
+    await createGame(tx, passPot && !winnerId ? game.pot : 0);
+  });
 
 export {
   getGame,
@@ -263,6 +217,8 @@ export {
   initPot,
   drawQuestion,
   runAnswering,
+  setShowAnswers,
   toggleTimer,
-  resetGame,
+  revealAnswer,
+  finishRound,
 };

@@ -1,75 +1,63 @@
-import { Answer, Category, Game, Prisma, Question } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
-export type GameWithCategoryQuestionInclude = {
+export type GameWithCategoryQuestion = Prisma.GameGetPayload<{
   include: {
     category: true;
-    question: {
-      include: {
-        answers: true;
-      };
-    };
+    question: { include: { answers: true } };
   };
-};
-
-export type GameWithCategoryQuestion =
-  Prisma.GameGetPayload<GameWithCategoryQuestionInclude>;
+}>;
 
 export type CategoryWithQuestionsWithAnswers = Prisma.CategoryGetPayload<{
-  include: {
-    questions: {
-      include: {
-        answers: true;
-      };
-    };
-  };
+  include: { questions: { include: { answers: true } } };
 }>;
 
-export type QuestionWithAnswers = Prisma.QuestionGetPayload<{
-  include: {
-    answers: true;
-  };
-}>;
-
-export type QuestionObject = {
-  a: Answer;
-  b: Answer;
-  c: Answer;
-  d: Answer;
+export type CategoryDraw = {
+  key: number;
+  winner: string;
+  categories: string[];
 };
 
 export interface GameState {
-  drawingCategories: Category[];
   game: GameWithCategoryQuestion | null;
-  isCorrectAnswer: boolean;
+  draw: CategoryDraw | null;
+  /** Różnica zegarów serwer - przeglądarka (ms). */
+  clockOffset: number;
+  connected: boolean;
+  error: string | null;
 }
 
 export interface GameSlice extends GameState {
-  updatePot: (gameId: number, pot: number) => void;
   initGame: () => void;
+  updatePot: (gameId: number, pot: number) => void;
   drawCategory: (gameId: number) => void;
   initPot: (gameId: number) => void;
-  drawQuestion: (gameId: number, categoryId: number) => void;
-  runAnswering: (gameId: number, showAnswers: boolean) => void;
+  drawQuestion: (gameId: number) => void;
+  runAnswering: (gameId: number) => void;
+  setShowAnswers: (gameId: number, show: boolean) => void;
   toggleTimer: (gameId: number) => void;
-  showCorrectAnswer: () => void;
-  resetGame: (gameId: number, passPot?: boolean) => void;
+  revealAnswer: (gameId: number) => void;
+  finishRound: (
+    gameId: number,
+    options: { winnerId?: number; passPot?: boolean }
+  ) => void;
+  clearError: () => void;
 }
 
 export interface GameSocketEvents {
-  settedGame: (game: GameWithCategoryQuestion | null) => void;
-  updatePot: (gameId: number, pot: number) => void;
-  updatedPot: (pot: number) => void;
+  game: (game: GameWithCategoryQuestion | null, serverNow: number) => void;
+  categoryDrawn: (winner: string, categories: string[]) => void;
+  errorMessage: (message: string) => void;
   initGame: () => void;
+  updatePot: (gameId: number, pot: number) => void;
   drawCategory: (gameId: number) => void;
-  drawedCategory: (winCategory: Category, restCategories: Category[]) => void;
   initPot: (gameId: number) => void;
-  drawQuestion: (gameId: number, categoryId: number) => void;
-  drawedQuestion: (question: Question) => void;
-  runAnswering: (gameId: number, showAnswers: boolean) => void;
-  runnedAnswering: (game: Game, answers: Answer[] | undefined) => void;
+  drawQuestion: (gameId: number) => void;
+  runAnswering: (gameId: number) => void;
+  setShowAnswers: (gameId: number, show: boolean) => void;
   toggleTimer: (gameId: number) => void;
-  toggledTimer: (game: Game) => void;
-  showedCorrectAnswer: () => void;
-  resetGame: (gameId: number, passPot: boolean) => void;
-  resetedGame: (game: GameWithCategoryQuestion) => void;
+  revealAnswer: (gameId: number) => void;
+  finishRound: (
+    gameId: number,
+    options: { winnerId?: number; passPot?: boolean }
+  ) => void;
 }

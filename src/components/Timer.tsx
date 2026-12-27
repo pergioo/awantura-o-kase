@@ -1,53 +1,54 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 
-type TimerProps = {
-  isRunned: boolean | undefined;
-  answerEndTimestamp: number | null;
-};
+import { useGameState } from "@/store";
+import { ANSWER_SECONDS } from "@/lib/constans";
+import { cn } from "@/lib/utils";
 
-const Timer = ({ isRunned, answerEndTimestamp }: TimerProps) => {
-  const [timeLeft, setTimeLeft] = useState(0);
+const useSecondsLeft = () => {
+  const { isRunning, end, paused, offset } = useGameState(
+    useShallow((state) => ({
+      isRunning: state.game?.isAnswerTime,
+      end: state.game?.answerEndTimestamp,
+      paused: state.game?.answerSecondsLeft,
+      offset: state.clockOffset,
+    }))
+  );
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
+    if (!isRunning) return;
+    setNow(Date.now());
+    const interval = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(interval);
+  }, [isRunning, end]);
 
-    const updateTime = () => {
-      if (!answerEndTimestamp) return;
+  if (!isRunning) return paused ?? (end ? 0 : ANSWER_SECONDS);
+  const left = Math.ceil((new Date(end!).getTime() - now - offset) / 1000);
+  return Math.min(ANSWER_SECONDS, Math.max(0, left));
+};
 
-      const now = Date.now();
-      const end = answerEndTimestamp;
-      const diff = Math.max(0, Math.floor((end - now) / 1000));
+const Timer = ({ className }: { className?: string }) => {
+  const seconds = useSecondsLeft();
+  const text = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
+    seconds % 60
+  ).padStart(2, "0")}`;
 
-      setTimeLeft(diff);
-
-      if (diff === 0 && interval) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    if (isRunned && answerEndTimestamp) {
-      updateTime();
-      interval = setInterval(updateTime, 1000);
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isRunned, answerEndTimestamp]);
-
-  const formatTime = (totalSeconds: number) => {
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(
-      2,
-      "0"
-    )}`;
-  };
-
-  return formatTime(timeLeft);
+  return (
+    <span
+      role="timer"
+      className={cn(
+        "font-mono font-bold tabular-nums",
+        seconds <= 10 && "text-destructive",
+        seconds > 0 && seconds <= 10 && "motion-safe:animate-pulse",
+        className
+      )}
+    >
+      {text}
+    </span>
+  );
 };
 
 export { Timer };

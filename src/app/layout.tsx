@@ -4,7 +4,7 @@ import "./globals.css";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
 });
 
 const geistMono = Geist_Mono({
@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 const metadata: Metadata = {
-  title: "Awantura o kase",
-  description: "Gra awantura o kase.",
+  title: "Awantura o kasę",
+  description: "Gra Awantura o kasę.",
 };
 
 const RootLayout = ({
@@ -22,7 +22,7 @@ const RootLayout = ({
 }: Readonly<{
   children: React.ReactNode;
 }>) => (
-  <html lang="en">
+  <html lang="pl" className="dark">
     <body
       className={`${montserrat.variable} ${geistMono.variable} antialiased`}
     >

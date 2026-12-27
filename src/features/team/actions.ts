@@ -1,127 +1,99 @@
-"use server";
+import { z } from "zod";
 
-import { FormTeam } from "@/features/team/types";
+import type { FormTeam } from "@/features/team/types";
 import { INIT_BALANCE } from "@/lib/constans";
 import { prisma } from "@/lib/prisma";
+import { GameError } from "@/lib/errors";
 
-const getTeams = async () =>
-  await prisma.team.findMany({
+// Celowo bez "use server": te funkcje wywołuje tylko serwer socketów.
+
+const teamSchema = z.object({
+  name: z.string().trim().min(2),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  players: z.array(
+    z.object({ name: z.string().trim().min(1), isCapitan: z.boolean() })
+  ),
+});
+
+const getTeams = () =>
+  prisma.team.findMany({
     orderBy: { createdAt: "asc" },
     include: { players: true },
   });
 
-const createTeam = async ({ color, name, players }: FormTeam) => {
-  if (!(color && name && players)) throw new Error("Niewłaściwa treść");
+const createTeam = async (form: FormTeam) => {
+  const parsed = teamSchema.safeParse(form);
+  if (!parsed.success) throw new GameError("Niepoprawne dane drużyny.");
+  const { name, color, players } = parsed.data;
 
-  return await prisma.team.create({
+  await prisma.team.create({
     data: {
-      color,
       name,
+      color,
       balance: INIT_BALANCE,
       inAuction: 0,
-      players: {
-        create: players.map((player) => ({
-          isCapitan: player.isCapitan,
-          name: player.name,
-        })),
-      },
-    },
-    include: {
-      players: true,
+      players: { create: players },
     },
   });
 };
 
-const updateTeamBalance = async (id: number, count: number) => {
-  await prisma.team.update({
-    where: {
-      id,
-    },
-    data: {
-      balance: {
-        increment: count,
-      },
-    },
-  });
-};
-
-const updateTeamAuction = async (
-  gameId: number,
-  id: number,
-  newInAuction: number
-) =>
-  await prisma.$transaction(async (tx) => {
-    const team = await tx.team.findUnique({
+/** Ręczna korekta budżetu (może być ujemna). */
+const updateTeamBalance = (id: number, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    if (!Number.isInteger(amount)) throw new GameError("Niepoprawna kwota.");
+    const team = await tx.team.findUnique({ where: { id } });
+    if (!team) throw new GameError("Nie ma takiej drużyny.");
+    if (team.balance + amount < 0)
+      throw new GameError("Budżet nie może spaść poniżej zera.");
+    await tx.team.update({
       where: { id },
-      select: { inAuction: true },
+      data: { balance: { increment: amount } },
     });
-    const inAuction = team?.inAuction || 0;
-    const gap = inAuction - newInAuction;
+  });
+
+/** Ustawia łączną stawkę drużyny w licytacji. */
+const updateTeamAuction = (gameId: number, id: number, bid: number) =>
+  prisma.$transaction(async (tx) => {
+    if (!Number.isInteger(bid) || bid < 0)
+      throw new GameError("Stawka musi być liczbą całkowitą, minimum 0.");
+    const team = await tx.team.findUnique({ where: { id } });
+    const game = await tx.game.findUnique({ where: { id: gameId } });
+    if (!team) throw new GameError("Nie ma takiej drużyny.");
+    if (!game || game.finished)
+      throw new GameError("Ta runda już się skończyła.");
+
+    const diff = bid - team.inAuction;
+    if (diff > team.balance)
+      throw new GameError(
+        `${team.name} może postawić najwyżej ${team.balance + team.inAuction}.`
+      );
+    if (game.pot + diff < 0)
+      throw new GameError("Pula nie może spaść poniżej zera.");
 
     await tx.team.update({
-      where: {
-        id,
-      },
-      data: {
-        inAuction: newInAuction,
-        balance: {
-          increment: gap,
-        },
-      },
+      where: { id },
+      data: { inAuction: bid, balance: { decrement: diff } },
     });
-    const game = await tx.game.update({
+    await tx.game.update({
       where: { id: gameId },
-      data: {
-        pot: {
-          decrement: gap,
-        },
-      },
-      select: {
-        pot: true,
-      },
+      data: { pot: { increment: diff } },
     });
-
-    return game.pot;
   });
 
-const deleteTeam = async (id: number) =>
-  await prisma.$transaction(async (tx) => {
-    if (!id) throw new Error("Niewłaściwe ID");
-    const userId = await tx.team.findUnique({
-      where: {
-        id,
-      },
-      select: {
-        id: true,
-      },
-    });
-    if (userId === null) throw new Error("Nie istnieje taki team");
-    await tx.team.delete({ where: { id: userId.id } });
-  });
+const deleteTeam = async (id: number) => {
+  await prisma.team.delete({ where: { id } });
+};
 
-const restartTeam = async (id: number) =>
+const restartTeam = async (id: number) => {
   await prisma.team.update({
     where: { id },
-    data: {
-      balance: INIT_BALANCE,
-      inAuction: 0,
-    },
-    include: {
-      players: true,
-    },
+    data: { balance: INIT_BALANCE, inAuction: 0 },
   });
+};
 
+/** Zamyka licytację - postawione pieniądze zostają w puli. */
 const resetTeamsAuction = async () => {
-  await prisma.team.updateMany({
-    where: {
-      inAuction: {
-        gt: 0,
-      },
-    },
-    data: {
-      inAuction: 0,
-    },
-  });
+  await prisma.team.updateMany({ data: { inAuction: 0 } });
 };
 
 export {

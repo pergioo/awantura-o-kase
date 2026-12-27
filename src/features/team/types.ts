@@ -28,20 +28,11 @@ export interface TeamSlice extends TeamState {
 
 export interface TeamSocketEvents {
   init: (teams: TeamWithPlayers[]) => void;
+  errorMessage: (message: string) => void;
   createTeam: (team: FormTeam) => void;
-  createdTeam: (team: TeamWithPlayers) => void;
-  updateTeamBalance: (teamId: number, count: number) => void;
-  updatedTeamBalance: (teamId: number, count: number) => void;
-  updateTeamAuction: (
-    gameId: number,
-    teamId: number,
-    newInAuction: number
-  ) => void;
-  updatedTeamAuction: (teamId: number, newInAuction: number) => void;
+  updateTeamBalance: (teamId: number, amount: number) => void;
+  updateTeamAuction: (gameId: number, teamId: number, bid: number) => void;
   deleteTeam: (teamId: number) => void;
-  deletedTeam: (teamId: number) => void;
   restartTeam: (teamId: number) => void;
-  restartedTeam: (team: TeamWithPlayers) => void;
   resetTeamsAuction: () => void;
-  resetedTeamsAuction: () => void;
 }

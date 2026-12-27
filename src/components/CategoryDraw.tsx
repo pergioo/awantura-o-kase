@@ -1,91 +1,101 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { animate, motion, useMotionValue } from "motion/react";
-import { fetchAllCategories } from "@/actions/allCategories";
 
-export const CategoryDraw = ({ category }: { category: string }) => {
-  const [isDrawView, setIsDrawView] = useState(false);
-  const [currentCategory, setCurrentCategory] = useState<null | string>(null);
+import { useGameState } from "@/store";
+import { cn } from "@/lib/utils";
+
+const ITEM_WIDTH = 200;
+// Ile kafli co najmniej przelatuje - niezależnie od liczby kategorii.
+const MIN_TRAVEL = 200;
+
+/** Animacja uruchamia się tylko po świeżym losowaniu, nie po odświeżeniu. */
+export const CategoryDraw = () => {
+  const draw = useGameState((state) => state.draw);
+  const [finishedKey, setFinishedKey] = useState<number | null>(null);
   const [isSpinned, setIsSpinned] = useState(false);
-  const [categories, setCategories] = useState<null | string[]>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
+  const isVisible = !!draw && draw.key !== finishedKey;
+
+  const items = useMemo(() => {
+    if (!draw) return [];
+    // Zapas 25 kafli za wygraną, żeby taśma wypełniała nawet ekran 4K.
+    const repeats =
+      Math.ceil(MIN_TRAVEL / draw.categories.length) +
+      Math.ceil(25 / draw.categories.length) +
+      1;
+    return Array.from({ length: repeats }, () => draw.categories).flat();
+  }, [draw]);
 
   useEffect(() => {
-    if (
-      !category ||
-      category === currentCategory ||
-      !categories ||
-      categories.length === 0
-    )
-      return;
-
-    const targetIndex = categories.findIndex((cat) => cat === category);
-    if (!targetIndex) return;
-
-    setCurrentCategory(category);
-    setIsDrawView(true);
+    if (!draw || !viewportRef.current) return;
     setIsSpinned(false);
 
-    const itemWidth = 194;
-    const randomOffset = (Math.random() - 0.5) * itemWidth * 0.8;
-    const fullCycles = 8;
-    const positionIndex = fullCycles * categories.length + targetIndex;
-    const viewportWidth = window.innerWidth;
-    const baseTarget = positionIndex * itemWidth + itemWidth / 2;
-    const targetX = -(baseTarget + randomOffset) + viewportWidth / 2;
+    const count = draw.categories.length;
+    const index =
+      Math.ceil(MIN_TRAVEL / count) * count +
+      draw.categories.indexOf(draw.winner);
+    const offset = (Math.random() - 0.5) * ITEM_WIDTH * 0.8;
+    const target =
+      viewportRef.current.offsetWidth / 2 -
+      (index * ITEM_WIDTH + ITEM_WIDTH / 2 + offset);
 
     x.set(0);
-
-    animate(x, targetX, {
+    let timeout: ReturnType<typeof setTimeout>;
+    const controls = animate(x, target, {
       duration: 14,
-      ease: [0.0, 0.0, 0.01, 1],
+      // Łagodniejsze hamowanie: ruch widać przez całe losowanie.
+      ease: [0.2, 0.4, 0.2, 1],
       onComplete: () => {
         setIsSpinned(true);
-        setTimeout(() => {
-          setIsDrawView(false);
-        }, 3000);
+        timeout = setTimeout(() => setFinishedKey(draw.key), 3000);
       },
     });
-  }, [category, currentCategory, categories]);
 
-  useEffect(() => {
-    const fetchCats = async () => {
-      const cats = await fetchAllCategories();
-      setCategories(cats.map((cat) => cat.title));
+    return () => {
+      controls.stop();
+      clearTimeout(timeout);
     };
-    fetchCats();
-  }, []);
+  }, [draw, x]);
 
-  const repeatedCategories = Array.from(
-    { length: 30 },
-    () => categories
-  ).flat();
+  const winnerIndex = draw
+    ? Math.ceil(MIN_TRAVEL / draw.categories.length) * draw.categories.length +
+      draw.categories.indexOf(draw.winner)
+    : -1;
 
-  if (!isDrawView) return <></>;
+  if (!isVisible) return null;
 
   return (
-    <div className="fixed w-full h-screen bg-gray-100 z-50 inset-0">
-      <div className="absolute inset-0 overflow-hidden flex flex-col justify-center">
-        {isSpinned && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1.1 }}
-            transition={{ type: "spring", stiffness: 200, damping: 20 }}
-            className="absolute left-0 right-0 top-10 text-2xl font-extrabold text-yellow-600 flex justify-center animate-pulse"
-          >
-            {currentCategory}
-          </motion.div>
-        )}
-
-        <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-1 bg-yellow-500 z-20" />
-        <motion.div className="flex items-center" style={{ x }}>
-          {repeatedCategories.map((cat, index) => (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background">
+      <p
+        aria-live="polite"
+        className="min-h-20 px-4 text-center text-4xl font-extrabold uppercase text-primary md:text-6xl"
+      >
+        {isSpinned ? draw.winner : "Losujemy kategorię…"}
+      </p>
+      <div ref={viewportRef} className="relative w-full overflow-hidden">
+        <div className="absolute inset-y-0 left-1/2 z-10 w-1 -translate-x-1/2 bg-primary shadow-[0_0_20px_var(--primary)]" />
+        <motion.div className="flex w-max" style={{ x }}>
+          {items.map((category, index) => (
             <div
-              key={`${cat}-${index}`}
-              className="flex-shrink-0 w-48 mx-px h-[50vh] flex items-center justify-center bg-white"
+              key={index}
+              style={{ width: ITEM_WIDTH }}
+              className="shrink-0 px-1"
             >
-              <b className="text-center uppercase">{cat}</b>
+              <div
+                className={cn(
+                  "flex h-[40vh] items-center justify-center rounded-lg border bg-card p-3",
+                  isSpinned &&
+                    index === winnerIndex &&
+                    "border-4 border-primary bg-primary/15",
+                )}
+              >
+                <b className="break-words text-center uppercase [overflow-wrap:anywhere]">
+                  {category}
+                </b>
+              </div>
             </div>
           ))}
         </motion.div>

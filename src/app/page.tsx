@@ -1,86 +1,73 @@
 "use client";
-import { useEffect } from "react";
 
+import Image from "next/image";
+import { useShallow } from "zustand/react/shallow";
+
+import { Answers } from "@/components/Answers";
+import { CategoryDraw } from "@/components/CategoryDraw";
+import { Status } from "@/components/Status";
+import { Timer } from "@/components/Timer";
 import { Teams } from "@/features/team/components/Teams";
 import { useGameState } from "@/store";
-import { useShallow } from "zustand/react/shallow";
-import { Timer } from "@/components/Timer";
-import { Card } from "@/components/Card";
-import { Separator } from "@/components/ui/separator";
 import { formatNumber } from "@/lib/utils";
-import Image from "next/image";
-import { CategoryDraw } from "@/components/CategoryDraw";
 
 const Page = () => {
-  const {
-    pot,
-    answers,
-    category,
-    isAnswerTime,
-    answerEndTimestamp,
-    question,
-    showAnswers,
-  } = useGameState(
+  const { pot, category, question, showAnswers, answerRevealed } = useGameState(
     useShallow((state) => ({
       pot: state.game?.pot,
       category: state.game?.category,
       question: state.game?.question,
-      answers: state.game?.question?.answers,
-      isAnswerTime: state.game?.isAnswerTime,
       showAnswers: state.game?.showAnswers,
-      answerEndTimestamp: state.game?.answerEndTimestamp,
-      answerSecondsLeft: state.game?.answerSecondsLeft,
+      answerRevealed: state.game?.answerRevealed,
     }))
   );
 
-  useEffect(() => {
-    fetch("/api/socket");
-  }, []);
-
-  const date = answerEndTimestamp
-    ? new Date(answerEndTimestamp).getTime()
-    : null;
-
   return (
-    <main className="view">
-      {category && <CategoryDraw category={category?.title} />}
+    <main className="view stage tv:h-dvh tv:max-w-none tv:overflow-hidden tv:px-6 tv:py-4">
+      <CategoryDraw />
+      <Status />
 
-      <Image
-        src={"/awok.jpg"}
-        alt="Awok"
-        width={300}
-        height={200}
-        className="rounded-md mb-4"
-      />
-
-      <div className="flex flex-col gap-3 w-full">
-        <div className="grid gap-3 w-full sm:grid-cols-3">
-          <Card title="Kategoria">
-            <b>{category?.title || "Brak"}</b>
-          </Card>
-          <Card title="Pula">
-            <b>{pot ? formatNumber(pot) : 0} PLN</b>
-          </Card>
-          <Card title="Czas do końca">
-            <b>
-              <Timer isRunned={isAnswerTime} answerEndTimestamp={date} />
-            </b>
-          </Card>
-        </div>
-        <Card title="Pytanie">
-          <b>{question?.title || "Brak"}</b>
-          {answers && showAnswers && (
-            <div>
-              <ol className="list-inside list-decimal">
-                {answers.map((answer, index) => (
-                  <li key={`ANSWER_${index}`}>{answer.value}</li>
-                ))}
-              </ol>
-            </div>
-          )}
-        </Card>
+      <div className="grid w-full gap-3 sm:grid-cols-3 tv:grid-cols-[auto_1fr_1fr_1fr]">
+        <Image
+          src="/awok.jpg"
+          alt="Awantura o kasę"
+          width={768}
+          height={432}
+          priority
+          className="h-auto w-full max-w-sm justify-self-center rounded-xl sm:col-span-3 tv:col-span-1 tv:h-28 tv:w-auto"
+        />
+        <section className="panel">
+          <h2 className="label">Kategoria</h2>
+          <p className="line-clamp-2 text-2xl font-bold break-words">
+            {category?.title ?? "—"}
+          </p>
+        </section>
+        <section className="panel border-primary">
+          <h2 className="label">Pula</h2>
+          <p className="text-4xl font-extrabold text-primary tabular-nums tv:text-5xl">
+            {formatNumber(pot ?? 0)} <span className="text-lg">PLN</span>
+          </p>
+        </section>
+        <section className="panel">
+          <h2 className="label">Czas</h2>
+          <Timer className="text-4xl tv:text-5xl" />
+        </section>
       </div>
-      <Separator />
+
+      <section className="panel w-full gap-4 py-8 tv:min-h-0 tv:flex-1 tv:py-4" aria-live="polite">
+        <h2 className="label">Pytanie</h2>
+        <p className="text-2xl font-bold text-balance md:text-3xl tv:text-4xl">
+          {question?.title ?? "Czekamy na pytanie…"}
+        </p>
+        {question && showAnswers && (
+          <Answers
+            answers={question.answers}
+            highlight={!!answerRevealed}
+            className="w-full text-lg tv:text-2xl"
+          />
+        )}
+      </section>
+
       <Teams />
     </main>
   );

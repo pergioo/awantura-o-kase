@@ -1,309 +1,291 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 
+import { FormEvent, ReactNode, useState } from "react";
+import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
+import { useShallow } from "zustand/react/shallow";
+
+import { Answers } from "@/components/Answers";
+import { Status } from "@/components/Status";
+import { Timer } from "@/components/Timer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { NewTeam } from "@/features/team/components/NewTeam";
 import { Teams } from "@/features/team/components/Teams";
 import { useGameState, useTeamState } from "@/store";
-import { useShallow } from "zustand/react/shallow";
-import { cn } from "@/lib/utils";
-import { Timer } from "@/components/Timer";
-import { Track, tracks, tracksAnswers } from "@/lib/tracks";
+import { answerTracks, tracks } from "@/lib/tracks";
+import { useAudio } from "@/lib/useAudio";
+import { ROUND_COST } from "@/lib/constans";
+import { formatNumber } from "@/lib/utils";
+
+const Step = ({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: ReactNode;
+}) => (
+  <section className="flex w-full flex-col gap-3 rounded-xl border bg-card p-4">
+    <h2 className="flex items-center gap-2 font-bold">
+      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">
+        {number}
+      </span>
+      {title}
+    </h2>
+    {children}
+  </section>
+);
 
 const Page = () => {
-  const {
-    initGame,
-    drawCategory,
-    gameId,
-    pot,
-    initPot,
-    updatePot,
-    drawQuestion,
-    runAnswering,
-    toggleTimer,
-    resetGame,
-    categoryId,
-    answers,
-    category,
-    isAnswerTime,
-    answerEndTimestamp,
-    question,
-    showAnswers,
-  } = useGameState(
+  const game = useGameState((state) => state.game);
+  const actions = useGameState(
     useShallow((state) => ({
-      categories: state.drawingCategories,
-      gameId: state.game?.id,
-      pot: state.game?.pot,
       initGame: state.initGame,
+      updatePot: state.updatePot,
       drawCategory: state.drawCategory,
       initPot: state.initPot,
-      updatePot: state.updatePot,
       drawQuestion: state.drawQuestion,
       runAnswering: state.runAnswering,
+      setShowAnswers: state.setShowAnswers,
       toggleTimer: state.toggleTimer,
-      resetGame: state.resetGame,
-      categoryId: state.game?.categoryId,
-      answers: state.game?.question?.answers,
-      category: state.game?.category,
-      question: state.game?.question,
-      isAnswerTime: state.game?.isAnswerTime,
-      answerEndTimestamp: state.game?.answerEndTimestamp,
-      answerSecondsLeft: state.game?.answerSecondsLeft,
-      showAnswers: state.game?.showAnswers,
+      revealAnswer: state.revealAnswer,
+      finishRound: state.finishRound,
     }))
   );
-  const { resetAuctionPlayers } = useTeamState(
+  const { teams, closeAuction } = useTeamState(
     useShallow((state) => ({
-      resetAuctionPlayers: state.resetTeamsAuction,
+      teams: state.teams,
+      closeAuction: state.resetTeamsAuction,
     }))
   );
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const potRef = useRef<HTMLInputElement>(null);
+  const audio = useAudio();
+  const [potInput, setPotInput] = useState("");
 
-  useEffect(() => {
-    fetch("/api/socket");
-  }, []);
-
-  //  AUDIO LOGIC
-
-  useEffect(() => {
-    if (audioRef.current && currentTrack) {
-      audioRef.current.src = currentTrack.src;
-      if (
-        isPlaying &&
-        String(currentTrack?.id) !== audioRef.current.dataset.lastId
-      ) {
-        audioRef.current.play().catch((e) => {
-          console.error("Błąd odtwarzania:", e);
-          setIsPlaying(false);
-        });
-        audioRef.current.dataset.lastId = currentTrack.id.toString();
-      }
-    }
-  }, [currentTrack]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
-    const handleEnded = () => setIsPlaying(false);
-
-    audio.addEventListener("play", handlePlay);
-    audio.addEventListener("pause", handlePause);
-    audio.addEventListener("ended", handleEnded);
-
-    return () => {
-      audio.removeEventListener("play", handlePlay);
-      audio.removeEventListener("pause", handlePause);
-      audio.removeEventListener("ended", handleEnded);
-    };
-  }, []);
-
-  const toggleGlobalPlayPause = () => {
-    if (!audioRef.current || !currentTrack) return;
-
-    if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play();
-    }
+  const handlePotChange = (event: FormEvent) => {
+    event.preventDefault();
+    if (!game || potInput === "") return;
+    actions.updatePot(game.id, Number(potInput));
+    setPotInput("");
   };
 
-  const playTrack = (track: Track) => {
-    const audio = audioRef.current;
-    if (currentTrack?.id !== track.id) {
-      setCurrentTrack(track);
-      setIsPlaying(true);
-      return;
-    }
-    if (isPlaying) {
-      audio?.pause();
-      setIsPlaying(false);
-    } else {
-      if (audio) {
-        audio.currentTime = 0;
-        audio.play().catch((e) => {
-          console.error("Błąd odtwarzania:", e);
-        });
-      }
-      setIsPlaying(true);
-    }
-  };
-
-  // GAME LOGIC
-
-  const handlePotChange = () => {
-    if (gameId && potRef.current && +potRef.current.value >= 0) {
-      updatePot(gameId, +potRef.current.value);
-    }
-  };
-  const handleRoundStart = () => {
-    initGame();
-  };
   const handleCategoryDraw = () => {
-    if (gameId) {
-      const drawingAudio = tracks.find((t) => t.name === "drawing");
-      if (!drawingAudio) return;
-      playTrack(drawingAudio);
-      setTimeout(() => {
-        const beforeQuestionAudio = tracks.find(
-          (t) => t.name === "before-question"
-        );
-        if (!beforeQuestionAudio) return;
-        playTrack(beforeQuestionAudio);
-      }, 16000);
-      drawCategory(gameId);
-    }
-  };
-  const handleAuctionStart = () => {
-    if (gameId) {
-      initPot(gameId);
-    }
-  };
-  const handleAuctionEnd = () => {
-    if (gameId) {
-      resetAuctionPlayers();
-    }
-  };
-  const handleQuestionDraw = () => {
-    if (gameId && categoryId) {
-      drawQuestion(gameId, categoryId);
-    }
-  };
-  const handleRunAnswer = (showAnswers = false) => {
-    if (gameId) {
-      const answerAudio =
-        tracksAnswers[Math.floor(Math.random() * tracksAnswers.length)];
-      if (!answerAudio) return;
-      playTrack(answerAudio);
-      runAnswering(gameId, showAnswers);
-    }
-  };
-  const handleToggleTimer = () => {
-    if (gameId) {
-      toggleGlobalPlayPause();
-      toggleTimer(gameId);
-    }
-  };
-  const handleResetGame = (passPot = false) => {
-    if (gameId) {
-      audioRef.current?.pause();
-      resetGame(gameId, passPot);
-    }
+    if (!game) return;
+    audio.play(tracks.drawing);
+    audio.playLater(tracks.category, 16000);
+    actions.drawCategory(game.id);
   };
 
-  const date = answerEndTimestamp
-    ? new Date(answerEndTimestamp).getTime()
-    : null;
+  const handleRunAnswer = () => {
+    if (!game) return;
+    audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
+    actions.runAnswering(game.id);
+  };
+
+  const handleToggleTimer = () => {
+    if (!game) return;
+    if (game.isAnswerTime) audio.pause();
+    else audio.resume();
+    actions.toggleTimer(game.id);
+  };
+
+  const handleReveal = () => {
+    if (!game) return;
+    audio.pause();
+    actions.revealAnswer(game.id);
+  };
+
+  const finish = (
+    message: string,
+    options: { winnerId?: number; passPot?: boolean }
+  ) => {
+    if (!game || !confirm(message)) return;
+    audio.pause();
+    actions.finishRound(game.id, options);
+  };
+
+  const canResume = !!game?.answerSecondsLeft;
 
   return (
     <main className="view">
-      <audio ref={audioRef} />
-      <div className="flex gap-1 flex-wrap">
-        <Button onClick={toggleGlobalPlayPause}>
-          {isPlaying ? "Pauza" : "Odtwarzaj"}
+      <audio {...audio.audioProps} />
+      <Status />
+
+      <div className="sticky top-0 z-40 flex w-full flex-wrap items-center justify-between gap-3 rounded-b-xl border bg-card/95 px-4 py-3 backdrop-blur">
+        <div>
+          <p className="label">Pula</p>
+          <p className="text-2xl font-extrabold text-primary tabular-nums">
+            {formatNumber(game?.pot ?? 0)} PLN
+          </p>
+        </div>
+        <Timer className="text-3xl" />
+        <Button
+          variant="secondary"
+          onClick={audio.isPlaying ? audio.pause : audio.resume}
+          disabled={!audio.track}
+        >
+          {audio.isPlaying ? (
+            <PauseIcon className="size-4" />
+          ) : (
+            <PlayIcon className="size-4" />
+          )}
+          {audio.track?.label ?? "Brak dźwięku"}
         </Button>
-        {tracks.map((track) => (
+      </div>
+
+      <div className="flex w-full flex-wrap gap-1" aria-label="Dźwięki">
+        {[...Object.values(tracks), ...answerTracks].map((track) => (
           <Button
             key={track.id}
-            onClick={() => playTrack(track)}
+            size="sm"
             variant={
-              currentTrack?.id === track.id && isPlaying
+              audio.isPlaying && audio.track?.id === track.id
                 ? "default"
                 : "secondary"
             }
+            onClick={() => audio.play(track)}
           >
-            {track.name}
+            {track.label}
           </Button>
         ))}
       </div>
 
-      {!gameId && (
-        <Button onClick={handleRoundStart}>Rozpocznij nową grę</Button>
-      )}
-      <div className="w-full flex flex-col justify-center items-center gap-2">
-        <Button variant="secondary" onClick={handleCategoryDraw}>
-          Wylosuj kategorię
+      {!game ? (
+        <Button size="lg" onClick={actions.initGame}>
+          Rozpocznij nową grę
         </Button>
-        {category?.title}
-      </div>
-      <Button variant="secondary" onClick={handleAuctionStart}>
-        Rozpoczynanie licytacji
-      </Button>
-      <Button variant="secondary" onClick={handleAuctionEnd}>
-        Zamknij aukcję
-      </Button>
-      <div className="w-full flex flex-col justify-center gap-2 text-left">
-        <Button
-          variant="secondary"
-          onClick={handleQuestionDraw}
-          className="self-center"
-        >
-          Wylosuj pytanie
-        </Button>
-        {question?.title}
-        {answers && (
-          <div>
-            <ol className="list-inside list-decimal">
-              {answers.map((answer, index) => (
-                <li
-                  key={`ANSWER_${index}`}
-                  className={cn(answer.isCorrect && "text-green-600")}
+      ) : (
+        <div className="grid w-full items-start gap-3 md:grid-cols-2">
+          <Step number={1} title="Kategoria">
+            <p className="text-xl font-bold">{game.category?.title ?? "—"}</p>
+            <Button onClick={handleCategoryDraw} disabled={!!game.question}>
+              Wylosuj kategorię
+            </Button>
+          </Step>
+
+          <Step number={2} title="Licytacja">
+            <Button
+              onClick={() => actions.initPot(game.id)}
+              disabled={game.entryPaid}
+            >
+              {game.entryPaid
+                ? "Wpisowe pobrane ✓"
+                : `Pobierz wpisowe (${ROUND_COST} PLN)`}
+            </Button>
+            <Button variant="secondary" onClick={closeAuction}>
+              Zamknij licytację
+            </Button>
+            <form onSubmit={handlePotChange} className="flex gap-1">
+              <Input
+                type="number"
+                min={0}
+                step={1}
+                value={potInput}
+                onChange={(e) => setPotInput(e.target.value)}
+                placeholder="Ręczna korekta puli"
+                aria-label="Ręczna korekta puli"
+              />
+              <Button type="submit" variant="outline">
+                Ustaw
+              </Button>
+            </form>
+          </Step>
+
+          <Step number={3} title="Pytanie">
+            <Button
+              onClick={() => actions.drawQuestion(game.id)}
+              disabled={!game.categoryId || !!game.answerEndTimestamp}
+            >
+              {game.question ? "Wylosuj inne pytanie" : "Wylosuj pytanie"}
+            </Button>
+            {game.question && (
+              <>
+                <p className="font-semibold">{game.question.title}</p>
+                <Answers
+                  answers={game.question.answers}
+                  highlight
+                  className="text-sm"
+                />
+                <Button
+                  variant="secondary"
+                  aria-pressed={game.showAnswers}
+                  onClick={() =>
+                    actions.setShowAnswers(game.id, !game.showAnswers)
+                  }
                 >
-                  {answer.value}
-                </li>
-              ))}
-            </ol>
+                  {game.showAnswers ? "Ukryj" : "Pokaż"} podpowiedzi graczom
+                </Button>
+              </>
+            )}
+          </Step>
+
+          <Step number={4} title="Odpowiedź">
+            <Button
+              variant="success"
+              onClick={handleRunAnswer}
+              disabled={!game.question}
+            >
+              {game.answerEndTimestamp ? "Zrestartuj czas" : "Start czasu"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={handleToggleTimer}
+              disabled={!game.isAnswerTime && !canResume}
+            >
+              {!game.isAnswerTime && canResume ? "Wznów czas" : "Pauza"}
+            </Button>
+            <Button
+              onClick={handleReveal}
+              disabled={!game.question || game.answerRevealed}
+            >
+              Odkryj poprawną odpowiedź
+            </Button>
+          </Step>
+
+          <div className="md:col-span-2">
+            <Step number={5} title="Zakończ rundę">
+              <p className="label">Dobra odpowiedź — pula dla:</p>
+              <div className="flex flex-wrap gap-2">
+                {teams.map((team) => (
+                  <Button
+                    key={team.id}
+                    variant="outline"
+                    className="border-2"
+                    style={{ borderColor: team.color }}
+                    onClick={() =>
+                      finish(
+                        `Przyznać ${game.pot} PLN drużynie ${team.name}?`,
+                        { winnerId: team.id }
+                      )
+                    }
+                  >
+                    {team.name}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2 border-t pt-3">
+                <Button
+                  onClick={() =>
+                    finish("Przenieść pulę do następnej rundy?", {
+                      passPot: true,
+                    })
+                  }
+                >
+                  Zła odpowiedź — pula przechodzi
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => finish("Następna runda? Pula przepadnie.", {})}
+                >
+                  Następna runda bez puli
+                </Button>
+              </div>
+            </Step>
           </div>
-        )}
-      </div>
-      <div className="w-full flex flex-col justify-center items-center gap-2">
-        <Button
-          variant={isAnswerTime ? "secondary" : "success"}
-          onClick={() => handleRunAnswer()}
-        >
-          {isAnswerTime
-            ? "Zresetuj czas odpowiadania"
-            : "Rozpocznij odpowiedanie"}
-        </Button>
-      </div>
-      <Timer isRunned={isAnswerTime} answerEndTimestamp={date} />
-      <Button variant="secondary" onClick={handleToggleTimer}>
-        Toggle timer
-      </Button>
-      <Button
-        variant={showAnswers ? "destructive" : "secondary"}
-        onClick={() => handleRunAnswer(!showAnswers)}
-      >
-        {showAnswers ? "Wyłącz" : "Włącz"} podpowiedzi
-      </Button>
-      <div className="flex gap-2">
-        <Button variant="destructive" onClick={() => handleResetGame()}>
-          Następna runda
-        </Button>
-
-        <Button variant="destructive" onClick={() => handleResetGame(true)}>
-          Następna runda (z przekazaniem puli)
-        </Button>
-      </div>
-      <div>Pula: {pot}</div>
-      <div className="flex gap-2">
-        <Input ref={potRef} type="number" placeholder="Pula" />
-        <Button variant="outline" onClick={handlePotChange}>
-          Zaktualizuj pule
-        </Button>
-      </div>
-
-      <Separator />
+        </div>
+      )}
 
       <Teams isAdmin />
-      <b>Dodaj zespół</b>
       <NewTeam />
     </main>
   );

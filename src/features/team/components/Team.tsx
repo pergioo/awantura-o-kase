@@ -1,21 +1,61 @@
 "use client";
-import { ChangeEvent, useState } from "react";
+
+import { FormEvent, useState } from "react";
 import { StarIcon } from "@heroicons/react/24/solid";
 import { ArrowPathIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { useShallow } from "zustand/react/shallow";
 
 import type { TeamWithPlayers } from "@/features/team/types";
 import { Button } from "@/components/ui/button";
-import { useGameState, useTeamState } from "@/store";
 import { Input } from "@/components/ui/input";
+import { useGameState, useTeamState } from "@/store";
 import { cn, formatNumber } from "@/lib/utils";
+
+const AmountForm = ({
+  label,
+  action,
+  onSubmit,
+  disabled,
+}: {
+  label: string;
+  action: string;
+  onSubmit: (amount: number) => void;
+  disabled?: boolean;
+}) => {
+  const [value, setValue] = useState("");
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (value === "") return;
+    onSubmit(Number(value));
+    setValue("");
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex gap-1">
+      <Input
+        type="number"
+        step={1}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        aria-label={label}
+        placeholder={label}
+      />
+      <Button type="submit" variant="outline" disabled={disabled}>
+        {action}
+      </Button>
+    </form>
+  );
+};
 
 const Team = ({
   team: { balance, color, id, inAuction, players, name },
   isAdmin = false,
+  isLeader = false,
 }: {
   team: TeamWithPlayers;
   isAdmin?: boolean;
+  isLeader?: boolean;
 }) => {
   const { deleteTeam, updateTeamBalance, updateTeamAuction, restartTeam } =
     useTeamState(
@@ -28,120 +68,95 @@ const Team = ({
     );
   const gameId = useGameState((state) => state.game?.id);
 
-  const [newBalance, setNewBalance] = useState(0);
-  const [newInAuction, setNewInAuction] = useState(0);
-
-  const handleDeleteTeam = () => {
-    deleteTeam(id);
-  };
-  const handleBalanceChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setNewBalance(+event.target.value);
-  };
-  const handleInAuctionChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setNewInAuction(+event.target.value);
-  };
-  const handleBalanceSave = () => {
-    updateTeamBalance(id, newBalance);
-    setNewBalance(0);
-  };
-  const handleInAuctionSave = () => {
-    if (gameId) {
-      updateTeamAuction(gameId, id, newInAuction);
-      setNewInAuction(0);
-    }
-  };
-  const handleTeamRestart = () => {
-    restartTeam(id);
-  };
-
   return (
-    <div
+    <article
       className={cn(
-        "flex flex-col gap-2 border-2 py-2.5 px-3 rounded-lg relative",
-        isAdmin && "border-destructive bg-transparent"
+        "flex min-w-0 flex-col gap-3 rounded-xl border border-t-8 bg-card p-4",
+        !isAdmin && "tv:gap-2 tv:p-3",
+        isLeader && "ring-2 ring-primary"
       )}
-      style={{
-        borderColor: color,
-      }}
+      style={{ borderTopColor: color }}
     >
-      <div className="flex items-center gap-2">
-        <b
-          className="flex-1 inline-flex [text-shadow:_0_0px_30px_rgba(0,0,0,0.3)]"
-          style={{
-            color,
-          }}
-        >
-          {name}
-        </b>
+      <header className="flex items-center gap-2">
+        <h3 className="flex-1 truncate text-lg font-bold">{name}</h3>
         {isAdmin && (
           <>
-            <Button onClick={handleTeamRestart} size="icon-xs" variant="ghost">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Zresetuj budżet: ${name}`}
+              title="Zresetuj budżet"
+              onClick={() =>
+                confirm(`Zresetować budżet drużyny ${name}?`) && restartTeam(id)
+              }
+            >
               <ArrowPathIcon className="size-5" />
             </Button>
-            <Button onClick={handleDeleteTeam} size="icon-xs" variant="ghost">
-              <TrashIcon className="text-destructive size-5" />
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Usuń drużynę ${name}`}
+              title="Usuń drużynę"
+              onClick={() =>
+                confirm(`Usunąć drużynę ${name}?`) && deleteTeam(id)
+              }
+            >
+              <TrashIcon className="size-5 text-destructive" />
             </Button>
           </>
         )}
-      </div>
-      <div>
-        <p className="text-xs">Budżet</p>
-        <b>{formatNumber(balance)} PLN</b>
-        {isAdmin && (
-          <div className="flex gap-1 items-center">
-            <Input
-              type="number"
-              value={newBalance}
-              onChange={handleBalanceChange}
-            />
-            <Button variant="outline" onClick={handleBalanceSave}>
-              Dodaj
-            </Button>
-          </div>
-        )}
-      </div>
-      <div>
-        <p className="text-xs">Licytacja</p>
-        <b>{formatNumber(inAuction)} PLN</b>
-        {isAdmin && (
-          <div className="flex gap-1">
-            <Input
-              type="number"
-              value={newInAuction}
-              onChange={handleInAuctionChange}
-              min={0}
-            />
-            <Button variant="outline" onClick={handleInAuctionSave}>
-              Zmień
-            </Button>
-          </div>
-        )}
-      </div>
-      {!!players?.length && (
+      </header>
+
+      <dl className="flex flex-wrap justify-between gap-x-3 gap-y-1">
         <div>
-          <p className="text-xs">Członkowie</p>
-          <div className="flex gap-1 flex-wrap mt-1">
-            {players.map((player, index) => (
-              <span
-                key={`TEAM_${id}_MEMBER_${index}`}
-                className="inline-flex bg-white w-fit px-2 py-1 items-center rounded gap-1 border text-xs"
-              >
-                {player.isCapitan && (
-                  <StarIcon className="size-3 text-yellow-300" />
-                )}
-                {player.name}
-              </span>
-            ))}
-          </div>
+          <dt className="label">Budżet</dt>
+          <dd className="text-xl font-bold tabular-nums">
+            {formatNumber(balance)}
+          </dd>
+        </div>
+        <div>
+          <dt className="label">Licytacja</dt>
+          <dd className="text-xl font-bold tabular-nums text-primary">
+            {formatNumber(inAuction)}
+          </dd>
+        </div>
+      </dl>
+
+      {isAdmin && (
+        <div className="flex flex-col gap-1">
+          <AmountForm
+            label="Łączna stawka"
+            action="Licytuj"
+            disabled={!gameId}
+            onSubmit={(bid) => gameId && updateTeamAuction(gameId, id, bid)}
+          />
+          <AmountForm
+            label="Korekta +/−"
+            action="Dodaj"
+            onSubmit={(amount) => updateTeamBalance(id, amount)}
+          />
         </div>
       )}
-      <div
-        className="-z-10 absolute w-full h-full left-0 top-0 opacity-5"
-        style={{
-          backgroundColor: color,
-        }}
-      />
-    </div>
+
+      {!!players.length && (
+        <ul className="flex flex-wrap gap-1" aria-label="Członkowie">
+          {players.map((player) => (
+            <li
+              key={player.id}
+              className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs"
+            >
+              {player.isCapitan && (
+                <StarIcon
+                  className="size-3 text-primary"
+                  aria-label="prowadzący"
+                />
+              )}
+              {player.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 };
 

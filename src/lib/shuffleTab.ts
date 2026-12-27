@@ -1,15 +1,9 @@
+// Fisher-Yates
 export const shuffledTab = <T>(tab: T[]) => {
-  const result: T[] = [];
-  const usedIndexes = new Set<number>();
-
-  while (result.length < tab.length) {
-    const index = Math.floor(Math.random() * tab.length);
-
-    if (!usedIndexes.has(index)) {
-      usedIndexes.add(index);
-      result.push(tab[index]);
-    }
+  const result = [...tab];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
   }
-
   return result;
 };

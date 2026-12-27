@@ -9,24 +9,31 @@ import { gameSocketEvents } from "@/features/game/sockets";
 import { TeamSocketEvents } from "@/features/team/types";
 import { GameSocketEvents } from "@/features/game/types";
 
-let io: Server<SocketEvents, SocketEvents> | null = null;
+// globalThis: hot reload nie może próbować drugi raz zająć portu 3001.
+const globalForIo = globalThis as unknown as {
+  io?: Server<SocketEvents, SocketEvents>;
+};
 
 interface Namespaces {
   teams: Namespace<TeamSocketEvents, TeamSocketEvents>;
   game: Namespace<GameSocketEvents, GameSocketEvents>;
 }
 
+export const dynamic = "force-dynamic";
+
 const GET = () => {
-  if (!io) {
+  if (!globalForIo.io) {
     console.log("✅ Server started!");
 
     const httpServer: NetServer = createServer();
-    io = new Server(httpServer, {
+    const io: Server<SocketEvents, SocketEvents> = new Server(httpServer, {
       path: "/api/socket",
       cors: {
         origin: "*",
       },
     });
+
+    globalForIo.io = io;
 
     const namespaces: Namespaces = {
       teams: io.of("/teams"),

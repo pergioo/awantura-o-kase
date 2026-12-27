@@ -1,5 +1,5 @@
 "use client";
-import { ChangeEvent, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -9,7 +9,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
-export const INTRO_QUIZ_PROMPT = `Jesteś autorem pytań do quizu wzorowanego na teleturnieju „Jeden z dziesięciu”. Będziemy tworzyć bazę pytań w JSON – po jednej kategorii w każdej wiadomości.
+const INTRO_QUIZ_PROMPT = `Jesteś autorem pytań do quizu wzorowanego na teleturnieju „Jeden z dziesięciu”. Będziemy tworzyć bazę pytań w JSON – po jednej kategorii w każdej wiadomości.
 
 ### TRYB PRACY
 1. Na TĘ wiadomość NIE generuj pytań ani JSON-a. Odpisz wyłącznie: „Gotowy. Podaj pierwszą kategorię i poziom trudności (1/5–5/5).”
@@ -60,47 +60,84 @@ W polu "title" kategorii wpisz czystą nazwę bez skali trudności (np. "Medycyn
 ]`;
 
 const Page = () => {
-  const [input, setInput] = useState("");
-  const [textarea, setTextarea] = useState(INTRO_QUIZ_PROMPT);
+  const [password, setPassword] = useState("");
+  const [json, setJson] = useState("");
+  const [status, setStatus] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+
+  const run = async (action: () => Promise<string | null>, success: string) => {
+    setIsBusy(true);
+    setStatus("Zapisywanie…");
+    try {
+      const error = await action();
+      setStatus(error ?? success);
+      return !error;
+    } catch {
+      setStatus("Nie udało się. Sprawdź logi serwera.");
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const createDatabase = async () => {
+    const ok = await run(
+      () => createQuestionsDatabase(json, password),
+      "Dodano pytania."
+    );
+    if (ok) setJson("");
+  };
+  const deleteDatabase = () => {
+    if (!confirm("Usunąć WSZYSTKIE kategorie i pytania?")) return;
+    run(() => deleteQuestionsDatabase(password), "Baza pytań usunięta.");
+  };
+  const copyPrompt = async () => {
     try {
-      await createQuestionsDatabase(textarea, input);
-      setInput("");
-      alert("Zaktualizowano.");
-    } catch (err) {
-      alert(`Nie udało się. ${err}`);
+      await navigator.clipboard.writeText(INTRO_QUIZ_PROMPT);
+      setStatus("Prompt skopiowany.");
+    } catch {
+      // Schowek nie działa po http w sieci lokalnej.
+      setJson(INTRO_QUIZ_PROMPT);
+      setStatus("Nie mogę użyć schowka - prompt wstawiony do pola.");
     }
-  };
-  const deleteDatabase = async () => {
-    try {
-      await deleteQuestionsDatabase(input);
-      alert("Baza danych usunięta.");
-    } catch (err) {
-      alert(`Nie udało się. ${err}`);
-    }
-  };
-
-  const handlePasswordChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setInput(event.target.value);
-  };
-
-  const handleDatabaseChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    setTextarea(event.target.value);
   };
 
   return (
-    <main className="view my-0 h-dvh">
+    <main className="view h-dvh">
+      <header className="flex w-full items-center justify-between gap-2">
+        <h1 className="text-xl font-bold">Baza pytań</h1>
+        <Button variant="secondary" onClick={copyPrompt}>
+          Kopiuj prompt dla AI
+        </Button>
+      </header>
       <Textarea
-        className="flex-1"
-        value={textarea}
-        onChange={handleDatabaseChange}
+        className="flex-1 resize-none overflow-auto font-mono field-sizing-fixed"
+        value={json}
+        onChange={(e) => setJson(e.target.value)}
+        placeholder="Wklej tutaj JSON z pytaniami"
+        aria-label="JSON z pytaniami"
       />
-      <div className="h-fit shrink-0 flex gap-2">
-        <Input type="password" value={input} onChange={handlePasswordChange} />
-        <Button onClick={createDatabase}>Dodaj bazę</Button>
-        <Button variant={"destructive"} onClick={deleteDatabase}>
-          Usuń obecną bazę
+      <p aria-live="polite" className="min-h-5 text-sm">
+        {status}
+      </p>
+      <div className="flex w-full flex-wrap gap-2">
+        <Input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Hasło"
+          aria-label="Hasło"
+          className="min-w-40 flex-1"
+        />
+        <Button onClick={createDatabase} disabled={isBusy || !json}>
+          Dodaj pytania
+        </Button>
+        <Button
+          variant="destructive"
+          onClick={deleteDatabase}
+          disabled={isBusy}
+        >
+          Usuń bazę
         </Button>
       </div>
     </main>

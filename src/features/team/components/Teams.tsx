@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 const Teams = ({ isAdmin = false }: { isAdmin?: boolean }) => {
   const teams = useTeamState((state) => state.teams);
   const topBid = Math.max(0, ...teams.map((team) => team.inAuction));
-  // Wyróżniamy lidera tylko, gdy ktoś faktycznie przebił pozostałych.
   const isContested = teams.some((team) => team.inAuction < topBid);
 
   if (!teams.length)
@@ -21,7 +20,6 @@ const Teams = ({ isAdmin = false }: { isAdmin?: boolean }) => {
     <div
       className={cn(
         "grid w-full gap-3 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]",
-        // Na TV wszystkie drużyny w jednym rzędzie.
         !isAdmin && "tv:grid-flow-col tv:auto-cols-fr tv:grid-cols-none"
       )}
     >

@@ -4,7 +4,6 @@ type ErrorEmitter = {
   emit: (event: "errorMessage", message: string) => unknown;
 };
 
-/** Bez tego wyjątek w handlerze socketu to nieobsłużony reject, a UI milczy. */
 export const safe =
   <A extends unknown[]>(
     socket: unknown,

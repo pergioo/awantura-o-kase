@@ -22,7 +22,6 @@ const NewTeam = () => {
   const addPlayer = () => {
     if (!playerName.trim()) return;
     setPlayers((prev) => [
-      // Prowadzący jest tylko jeden.
       ...(isCapitan ? prev.map((p) => ({ ...p, isCapitan: false })) : prev),
       { name: playerName.trim(), isCapitan },
     ]);
@@ -30,7 +29,6 @@ const NewTeam = () => {
     setIsCapitan(false);
   };
 
-  // Enter w polu zawodnika dodaje zawodnika, a nie całą drużynę.
   const handlePlayerKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();

@@ -7,10 +7,8 @@ import { useGameState } from "@/store";
 import { cn } from "@/lib/utils";
 
 const ITEM_WIDTH = 200;
-// Ile kafli co najmniej przelatuje - niezależnie od liczby kategorii.
 const MIN_TRAVEL = 200;
 
-/** Animacja uruchamia się tylko po świeżym losowaniu, nie po odświeżeniu. */
 export const CategoryDraw = () => {
   const draw = useGameState((state) => state.draw);
   const [finishedKey, setFinishedKey] = useState<number | null>(null);
@@ -21,7 +19,6 @@ export const CategoryDraw = () => {
 
   const items = useMemo(() => {
     if (!draw) return [];
-    // Zapas 25 kafli za wygraną, żeby taśma wypełniała nawet ekran 4K.
     const repeats =
       Math.ceil(MIN_TRAVEL / draw.categories.length) +
       Math.ceil(25 / draw.categories.length) +
@@ -46,7 +43,6 @@ export const CategoryDraw = () => {
     let timeout: ReturnType<typeof setTimeout>;
     const controls = animate(x, target, {
       duration: 14,
-      // Łagodniejsze hamowanie: ruch widać przez całe losowanie.
       ease: [0.2, 0.4, 0.2, 1],
       onComplete: () => {
         setIsSpinned(true);

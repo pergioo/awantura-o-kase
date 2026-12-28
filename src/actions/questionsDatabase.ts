@@ -28,7 +28,6 @@ const schema = z
   )
   .min(1);
 
-// Zwracamy komunikat zamiast rzucać: w produkcji Next ukrywa treść wyjątków.
 const createQuestionsDatabase = async (
   categoriesString: string,
   password: string
@@ -47,7 +46,6 @@ const createQuestionsDatabase = async (
     return `Błąd w ${path.join(".")}: ${message}`;
   }
 
-  // Zagnieżdżony zapis: powtórzone tytuły nie pomieszają już odpowiedzi.
   await prisma.$transaction(async (tx) => {
     for (const { title, questions } of parsed.data) {
       const category =

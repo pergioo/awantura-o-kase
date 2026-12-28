@@ -16,7 +16,6 @@ import { getTeams } from "@/features/team/actions";
 import { safe } from "@/lib/safeHandler";
 
 const gameSocketEvents = ({ game, teams }: Namespaces) => {
-  // Po każdej zmianie wysyłamy cały stan - ekrany nie mogą się rozjechać.
   const broadcast = async () => {
     game.emit("game", await getGame(), Date.now());
     teams.emit("init", await getTeams());

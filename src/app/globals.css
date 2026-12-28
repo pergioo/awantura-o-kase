@@ -4,7 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Rzutnik / TV / monitor: cały widok graczy mieści się w jednym ekranie. */
 @custom-variant tv (@media (min-width: 1024px) and (min-height: 600px) and (orientation: landscape));
 
 @theme inline {
@@ -143,7 +142,6 @@
   }
 }
 
-/* Wszystkie wymiary w rem skalują się z ekranem (720p, 1080p, 4K...). */
 @media (min-width: 1024px) and (min-height: 600px) and (orientation: landscape) {
   html:has(.stage) {
     font-size: min(1.15vw, 2vh);

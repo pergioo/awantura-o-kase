@@ -28,7 +28,6 @@ const findActiveGame = async (tx: Prisma.TransactionClient, gameId: number) => {
   return game;
 };
 
-/** Niewykorzystane pytania - także bez powtórek o tej samej treści. */
 const unusedQuestions = async (tx: Prisma.TransactionClient) => {
   const used = await tx.question.findMany({
     where: { Game: { some: {} } },
@@ -60,8 +59,6 @@ const drawCategory = (gameId: number) =>
     if (game.questionId)
       throw new GameError("Pytanie jest już wylosowane w tej rundzie.");
 
-    // Na taśmie są wszystkie kategorie z bazy, ale wygrać może tylko taka,
-    // w której zostały niewykorzystane pytania.
     const categories = await tx.category.findMany();
     const available = await tx.category.findMany({
       where: { questions: { some: await unusedQuestions(tx) } },
@@ -81,7 +78,6 @@ const drawCategory = (gameId: number) =>
     };
   });
 
-/** Pobiera wpisowe od drużyn, które na nie stać. Raz na rundę. */
 const initPot = (gameId: number) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
@@ -106,7 +102,6 @@ const initPot = (gameId: number) =>
     });
   });
 
-/** Losuje pytanie; wywołane ponownie podmienia je na inne. */
 const drawQuestion = (gameId: number) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
@@ -121,7 +116,6 @@ const drawQuestion = (gameId: number) =>
     if (!questions.length)
       throw new GameError("W tej kategorii nie ma już nowych pytań.");
 
-    // Pominięte pytanie zapisujemy jako wykorzystane, żeby nie wróciło.
     if (game.questionId) {
       await tx.game.create({
         data: {
@@ -148,7 +142,6 @@ const drawQuestion = (gameId: number) =>
     });
   });
 
-/** Uruchamia (lub restartuje) czas na odpowiedź. */
 const runAnswering = (gameId: number) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
@@ -169,7 +162,6 @@ const setShowAnswers = (gameId: number, showAnswers: boolean) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
-    // Pokazanie wariantów w trakcie odpowiadania daje pełną minutę od nowa.
     const restart =
       showAnswers && !!game.answerEndTimestamp && !game.answerRevealed;
     await tx.game.update({
@@ -231,12 +223,6 @@ const revealAnswer = (gameId: number) =>
     });
   });
 
-/**
- * Kończy rundę i zaczyna nową.
- * winnerId - pula trafia do tej drużyny,
- * passPot  - pula przechodzi dalej,
- * w przeciwnym razie pula przepada.
- */
 const finishRound = (
   gameId: number,
   { winnerId, passPot }: { winnerId?: number; passPot?: boolean },

@@ -5,8 +5,6 @@ import { INIT_BALANCE } from "@/lib/constans";
 import { prisma } from "@/lib/prisma";
 import { GameError } from "@/lib/errors";
 
-// Celowo bez "use server": te funkcje wywołuje tylko serwer socketów.
-
 const teamSchema = z.object({
   name: z.string().trim().min(2),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -37,7 +35,6 @@ const createTeam = async (form: FormTeam) => {
   });
 };
 
-/** Ręczna korekta budżetu (może być ujemna). */
 const updateTeamBalance = (id: number, amount: number) =>
   prisma.$transaction(async (tx) => {
     if (!Number.isInteger(amount)) throw new GameError("Niepoprawna kwota.");
@@ -51,7 +48,6 @@ const updateTeamBalance = (id: number, amount: number) =>
     });
   });
 
-/** Ustawia łączną stawkę drużyny w licytacji. */
 const updateTeamAuction = (gameId: number, id: number, bid: number) =>
   prisma.$transaction(async (tx) => {
     if (!Number.isInteger(bid) || bid < 0)
@@ -91,7 +87,6 @@ const restartTeam = async (id: number) => {
   });
 };
 
-/** Zamyka licytację - postawione pieniądze zostają w puli. */
 const resetTeamsAuction = async () => {
   await prisma.team.updateMany({ data: { inAuction: 0 } });
 };

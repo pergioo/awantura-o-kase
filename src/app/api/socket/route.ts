@@ -9,7 +9,6 @@ import { gameSocketEvents } from "@/features/game/sockets";
 import { TeamSocketEvents } from "@/features/team/types";
 import { GameSocketEvents } from "@/features/game/types";
 
-// globalThis: hot reload nie może próbować drugi raz zająć portu 3001.
 const globalForIo = globalThis as unknown as {
   io?: Server<SocketEvents, SocketEvents>;
 };

@@ -144,7 +144,6 @@ export const GuidedRound = ({
     })),
   );
 
-  // Kto wygrał licytację - pamiętane także po odświeżeniu karty.
   const storageKey = `leader-${game.id}`;
   const [leaderId, setLeaderId] = useState<number | null>(null);
   useEffect(() => {
@@ -228,7 +227,6 @@ export const GuidedRound = ({
                 </p>
               </div>
               {RAISES.map((raise) => {
-                // Przebijamy najwyższą stawkę, nie własną.
                 const amount = topBid + raise;
                 return (
                   <Button

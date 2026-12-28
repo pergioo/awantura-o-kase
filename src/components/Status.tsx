@@ -5,7 +5,6 @@ import { useShallow } from "zustand/react/shallow";
 
 import { useGameState } from "@/store";
 
-/** Uruchamia serwer socketów, pokazuje brak połączenia i błędy. */
 const Status = () => {
   const { connected, error, clearError } = useGameState(
     useShallow((state) => ({

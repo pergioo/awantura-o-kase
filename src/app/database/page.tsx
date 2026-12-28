@@ -96,7 +96,6 @@ const Page = () => {
       await navigator.clipboard.writeText(INTRO_QUIZ_PROMPT);
       setStatus("Prompt skopiowany.");
     } catch {
-      // Schowek nie działa po http w sieci lokalnej.
       setJson(INTRO_QUIZ_PROMPT);
       setStatus("Nie mogę użyć schowka - prompt wstawiony do pola.");
     }

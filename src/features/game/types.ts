@@ -20,7 +20,6 @@ export type CategoryDraw = {
 export interface GameState {
   game: GameWithCategoryQuestion | null;
   draw: CategoryDraw | null;
-  /** Różnica zegarów serwer - przeglądarka (ms). */
   clockOffset: number;
   connected: boolean;
   error: string | null;

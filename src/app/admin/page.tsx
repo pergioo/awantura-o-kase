@@ -62,7 +62,6 @@ const Page = () => {
   );
   const audio = useAudio();
   const [potInput, setPotInput] = useState("");
-  // Blokada na czas animacji u graczy (14 s + 3 s pokazania wyniku).
   const [isSpinning, setIsSpinning] = useState(false);
   useEffect(() => {
     if (!isSpinning) return;
@@ -101,7 +100,6 @@ const Page = () => {
   const handleToggleHints = () => {
     if (!game) return;
     const show = !game.showAnswers;
-    // Czas startuje od nowa, więc muzyka też.
     if (show && game.answerEndTimestamp && !game.answerRevealed)
       audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
     actions.setShowAnswers(game.id, show);

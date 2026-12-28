@@ -7,7 +7,7 @@ import {
   initPot,
   revealAnswer,
   runAnswering,
-  setShowAnswers,
+  showAnswers,
   toggleTimer,
   updatePot,
 } from "@/features/game/actions";
@@ -33,7 +33,7 @@ const gameSocketEvents = ({ game, teams }: Namespaces) => {
     socket.on("initPot", run(initPot));
     socket.on("drawQuestion", run(drawQuestion));
     socket.on("runAnswering", run(runAnswering));
-    socket.on("setShowAnswers", run(setShowAnswers));
+    socket.on("showAnswers", run(showAnswers));
     socket.on("toggleTimer", run(toggleTimer));
     socket.on("revealAnswer", run(revealAnswer));
     socket.on("finishRound", run(finishRound));

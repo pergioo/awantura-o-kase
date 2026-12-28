@@ -20,7 +20,7 @@ type Props = {
   onDrawCategory: () => void;
   onStartTime: () => void;
   onToggleTime: () => void;
-  onToggleHints: () => void;
+  onShowHints: () => void;
   onRedrawQuestion: () => void;
   onReveal: () => void;
   onFinish: (
@@ -125,7 +125,7 @@ export const GuidedRound = ({
   onDrawCategory,
   onStartTime,
   onToggleTime,
-  onToggleHints,
+  onShowHints,
   onRedrawQuestion,
   onReveal,
   onFinish,
@@ -301,13 +301,15 @@ export const GuidedRound = ({
       )}
     </>
   );
-  const hints = (
-    <Button variant="outline" onClick={onToggleHints}>
-      {game.showAnswers
-        ? "Ukryj warianty A–D"
-        : game.answerEndTimestamp
-          ? "Pokaż warianty A–D (czas od nowa)"
-          : "Opcjonalnie: pokaż graczom warianty A–D"}
+  const hints = game.showAnswers ? (
+    <p className="text-sm text-muted-foreground">
+      Warianty A–D są już widoczne dla graczy.
+    </p>
+  ) : (
+    <Button variant="outline" onClick={onShowHints}>
+      {game.answerEndTimestamp
+        ? "Pokaż warianty A–D (czas od nowa)"
+        : "Opcjonalnie: pokaż graczom warianty A–D"}
     </Button>
   );
 

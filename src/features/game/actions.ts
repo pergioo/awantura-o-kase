@@ -158,16 +158,16 @@ const runAnswering = (gameId: number) =>
     });
   });
 
-const setShowAnswers = (gameId: number, showAnswers: boolean) =>
+const showAnswers = (gameId: number) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
-    const restart =
-      showAnswers && !!game.answerEndTimestamp && !game.answerRevealed;
+    if (game.showAnswers) return;
+    const restart = !!game.answerEndTimestamp && !game.answerRevealed;
     await tx.game.update({
       where: { id: gameId },
       data: {
-        showAnswers,
+        showAnswers: true,
         ...(restart && {
           isAnswerTime: true,
           answerSecondsLeft: null,
@@ -248,7 +248,7 @@ export {
   initPot,
   drawQuestion,
   runAnswering,
-  setShowAnswers,
+  showAnswers,
   toggleTimer,
   revealAnswer,
   finishRound,

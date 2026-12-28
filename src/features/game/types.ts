@@ -32,7 +32,7 @@ export interface GameSlice extends GameState {
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;
-  setShowAnswers: (gameId: number, show: boolean) => void;
+  showAnswers: (gameId: number) => void;
   toggleTimer: (gameId: number) => void;
   revealAnswer: (gameId: number) => void;
   finishRound: (
@@ -52,7 +52,7 @@ export interface GameSocketEvents {
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;
-  setShowAnswers: (gameId: number, show: boolean) => void;
+  showAnswers: (gameId: number) => void;
   toggleTimer: (gameId: number) => void;
   revealAnswer: (gameId: number) => void;
   finishRound: (

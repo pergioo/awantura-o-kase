@@ -30,8 +30,7 @@ const useGameState = createStore<GameSlice>({
       initPot: (gameId) => socket.emit("initPot", gameId),
       drawQuestion: (gameId) => socket.emit("drawQuestion", gameId),
       runAnswering: (gameId) => socket.emit("runAnswering", gameId),
-      setShowAnswers: (gameId, show) =>
-        socket.emit("setShowAnswers", gameId, show),
+      showAnswers: (gameId) => socket.emit("showAnswers", gameId),
       toggleTimer: (gameId) => socket.emit("toggleTimer", gameId),
       revealAnswer: (gameId) => socket.emit("revealAnswer", gameId),
       finishRound: (gameId, options) =>

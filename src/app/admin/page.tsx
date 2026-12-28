@@ -48,7 +48,7 @@ const Page = () => {
       initPot: state.initPot,
       drawQuestion: state.drawQuestion,
       runAnswering: state.runAnswering,
-      setShowAnswers: state.setShowAnswers,
+      showAnswers: state.showAnswers,
       toggleTimer: state.toggleTimer,
       revealAnswer: state.revealAnswer,
       finishRound: state.finishRound,
@@ -97,12 +97,11 @@ const Page = () => {
     actions.drawQuestion(game.id);
   };
 
-  const handleToggleHints = () => {
+  const handleShowHints = () => {
     if (!game) return;
-    const show = !game.showAnswers;
-    if (show && game.answerEndTimestamp && !game.answerRevealed)
+    if (!game.showAnswers && game.answerEndTimestamp && !game.answerRevealed)
       audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
-    actions.setShowAnswers(game.id, show);
+    actions.showAnswers(game.id);
   };
 
   const handleToggleTimer = () => {
@@ -168,7 +167,7 @@ const Page = () => {
             onDrawCategory={handleCategoryDraw}
             onStartTime={handleRunAnswer}
             onToggleTime={handleToggleTimer}
-            onToggleHints={handleToggleHints}
+            onShowHints={handleShowHints}
             onRedrawQuestion={handleRedrawQuestion}
             onReveal={handleReveal}
             onFinish={finish}
@@ -234,13 +233,11 @@ const Page = () => {
                       highlight
                       className="text-sm"
                     />
-                    <Button
-                      variant="secondary"
-                      aria-pressed={game.showAnswers}
-                      onClick={handleToggleHints}
-                    >
-                      {game.showAnswers ? "Ukryj" : "Pokaż"} podpowiedzi graczom
-                    </Button>
+                    {!game.showAnswers && (
+                      <Button variant="secondary" onClick={handleShowHints}>
+                        Pokaż podpowiedzi graczom
+                      </Button>
+                    )}
                   </>
                 )}
               </Step>

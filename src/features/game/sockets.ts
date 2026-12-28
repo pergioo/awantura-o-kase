@@ -35,7 +35,13 @@ const gameSocketEvents = ({ game, teams }: Namespaces) => {
     socket.on("runAnswering", run(runAnswering));
     socket.on("showAnswers", run(showAnswers));
     socket.on("toggleTimer", run(toggleTimer));
-    socket.on("revealAnswer", run(revealAnswer));
+    socket.on(
+      "revealAnswer",
+      run(async (gameId: number, animate: boolean) => {
+        await revealAnswer(gameId);
+        game.emit("revealMode", animate);
+      })
+    );
     socket.on("finishRound", run(finishRound));
     socket.on(
       "drawCategory",

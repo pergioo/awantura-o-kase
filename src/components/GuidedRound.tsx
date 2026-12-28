@@ -21,8 +21,9 @@ type Props = {
   onStartTime: () => void;
   onToggleTime: () => void;
   onShowHints: () => void;
+  onAnswered: () => void;
   onRedrawQuestion: () => void;
-  onReveal: () => void;
+  onReveal: (animate: boolean) => void;
   onFinish: (
     message: string,
     options: { winnerId?: number; passPot?: boolean },
@@ -126,6 +127,7 @@ export const GuidedRound = ({
   onStartTime,
   onToggleTime,
   onShowHints,
+  onAnswered,
   onRedrawQuestion,
   onReveal,
   onFinish,
@@ -307,9 +309,7 @@ export const GuidedRound = ({
     </p>
   ) : (
     <Button variant="outline" onClick={onShowHints}>
-      {game.answerEndTimestamp
-        ? "Pokaż warianty A–D (czas od nowa)"
-        : "Opcjonalnie: pokaż graczom warianty A–D"}
+      Opcjonalnie: pokaż graczom warianty A–D
     </Button>
   );
 
@@ -333,19 +333,36 @@ export const GuidedRound = ({
     return (
       <Card
         stage={3}
-        title="Czekaj na odpowiedź"
-        hint="Gdy drużyna poda odpowiedź (lub skończy się czas), odkryj poprawną."
+        title={game.showAnswers ? "Odkryj odpowiedź" : "Czekaj na odpowiedź"}
+        hint={
+          game.showAnswers
+            ? "Gdy drużyna poda odpowiedź (lub skończy się czas), odkryj poprawną."
+            : "Gdy drużyna odpowie (lub skończy się czas), najpierw pokaż warianty A–D. Jeśli prosi o podpowiedź, czas ruszy od nowa."
+        }
       >
         {question}
-        {hints}
         {(game.isAnswerTime || isPaused) && (
           <Button variant="secondary" onClick={onToggleTime}>
             {isPaused ? "Wznów czas" : "Pauza"}
           </Button>
         )}
-        <Button size="lg" onClick={onReveal}>
-          Odkryj poprawną odpowiedź
-        </Button>
+        {game.showAnswers ? (
+          <Button size="lg" onClick={() => onReveal(true)}>
+            Odkryj poprawną odpowiedź
+          </Button>
+        ) : (
+          <>
+            <Button size="lg" onClick={onAnswered}>
+              Jest odpowiedź: pokaż warianty A–D
+            </Button>
+            <Button variant="outline" onClick={onShowHints}>
+              Podpowiedź: pokaż warianty A–D (czas od nowa)
+            </Button>
+            <Button variant="ghost" onClick={() => onReveal(false)}>
+              Odkryj od razu poprawną
+            </Button>
+          </>
+        )}
       </Card>
     );
   }

@@ -142,6 +142,27 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .answer-reveal-scan {
+    animation: answer-scan 0.3s ease-in-out both;
+  }
+
+  @keyframes answer-scan {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    20%,
+    80% {
+      opacity: 1;
+      box-shadow:
+        inset 0 0 0 3px #a1a1aa,
+        0 0 18px #a1a1aa;
+      background: rgb(161 161 170 / 20%);
+    }
+  }
+}
+
 @media (min-width: 1024px) and (min-height: 600px) and (orientation: landscape) {
   html:has(.stage) {
     font-size: min(1.15vw, 2vh);

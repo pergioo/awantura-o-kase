@@ -9,8 +9,20 @@ const useGameState = createStore<GameSlice>({
     socket.on("connect", () => set({ connected: true }));
     socket.on("disconnect", () => set({ connected: false }));
     socket.on("game", (game, serverNow) =>
-      set({ game, clockOffset: serverNow - Date.now() })
+      set((state) => ({
+        game,
+        clockOffset: serverNow - Date.now(),
+        animateAnswerReveal: !!(
+          !state.instantReveal &&
+          game?.answerRevealed &&
+          state.game &&
+          state.game.id === game.id &&
+          state.game.questionId === game.questionId &&
+          (!state.game.answerRevealed || state.animateAnswerReveal)
+        ),
+      }))
     );
+    socket.on("revealMode", (animate) => set({ instantReveal: !animate }));
     socket.on("categoryDrawn", (winner, categories) =>
       set({ draw: { key: Date.now(), winner, categories } })
     );
@@ -20,6 +32,8 @@ const useGameState = createStore<GameSlice>({
     return {
       game: null,
       draw: null,
+      animateAnswerReveal: false,
+      instantReveal: false,
       clockOffset: 0,
       connected: false,
       error: null,
@@ -30,9 +44,11 @@ const useGameState = createStore<GameSlice>({
       initPot: (gameId) => socket.emit("initPot", gameId),
       drawQuestion: (gameId) => socket.emit("drawQuestion", gameId),
       runAnswering: (gameId) => socket.emit("runAnswering", gameId),
-      showAnswers: (gameId) => socket.emit("showAnswers", gameId),
+      showAnswers: (gameId, answered) =>
+        socket.emit("showAnswers", gameId, answered),
       toggleTimer: (gameId) => socket.emit("toggleTimer", gameId),
-      revealAnswer: (gameId) => socket.emit("revealAnswer", gameId),
+      revealAnswer: (gameId, animate) =>
+        socket.emit("revealAnswer", gameId, animate),
       finishRound: (gameId, options) =>
         socket.emit("finishRound", gameId, options),
       clearError: () => set({ error: null }),

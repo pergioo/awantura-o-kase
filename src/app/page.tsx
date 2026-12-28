@@ -12,13 +12,21 @@ import { useGameState } from "@/store";
 import { formatNumber } from "@/lib/utils";
 
 const Page = () => {
-  const { pot, category, question, showAnswers, answerRevealed } = useGameState(
+  const {
+    pot,
+    category,
+    question,
+    showAnswers,
+    answerRevealed,
+    animateAnswerReveal,
+  } = useGameState(
     useShallow((state) => ({
       pot: state.game?.pot,
       category: state.game?.category,
       question: state.game?.question,
       showAnswers: state.game?.showAnswers,
       answerRevealed: state.game?.answerRevealed,
+      animateAnswerReveal: state.animateAnswerReveal,
     }))
   );
 
@@ -63,6 +71,7 @@ const Page = () => {
           <Answers
             answers={question.answers}
             highlight={!!answerRevealed}
+            animateReveal={animateAnswerReveal}
             className="w-full text-lg tv:text-2xl"
           />
         )}

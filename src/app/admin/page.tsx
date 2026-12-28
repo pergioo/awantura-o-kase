@@ -101,7 +101,13 @@ const Page = () => {
     if (!game) return;
     if (!game.showAnswers && game.answerEndTimestamp && !game.answerRevealed)
       audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
-    actions.showAnswers(game.id);
+    actions.showAnswers(game.id, false);
+  };
+
+  const handleAnswered = () => {
+    if (!game) return;
+    audio.pause();
+    actions.showAnswers(game.id, true);
   };
 
   const handleToggleTimer = () => {
@@ -111,10 +117,10 @@ const Page = () => {
     actions.toggleTimer(game.id);
   };
 
-  const handleReveal = () => {
+  const handleReveal = (animate: boolean) => {
     if (!game) return;
     audio.pause();
-    actions.revealAnswer(game.id);
+    actions.revealAnswer(game.id, animate);
   };
 
   const finish = (
@@ -168,6 +174,7 @@ const Page = () => {
             onStartTime={handleRunAnswer}
             onToggleTime={handleToggleTimer}
             onShowHints={handleShowHints}
+            onAnswered={handleAnswered}
             onRedrawQuestion={handleRedrawQuestion}
             onReveal={handleReveal}
             onFinish={finish}
@@ -258,7 +265,7 @@ const Page = () => {
                   {!game.isAnswerTime && canResume ? "Wznów czas" : "Pauza"}
                 </Button>
                 <Button
-                  onClick={handleReveal}
+                  onClick={() => handleReveal(false)}
                   disabled={!game.question || game.answerRevealed}
                 >
                   Odkryj poprawną odpowiedź

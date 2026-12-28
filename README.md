@@ -17,3 +17,6 @@
 - `/` - widok dla graczy (rzutnik/TV)
 - `/admin` - panel prowadzącego
 - `/database` - import pytań
+
+Po odkryciu poprawnej odpowiedzi ekran graczy pokazuje krótką animację.
+Przy włączonym ograniczeniu ruchu odpowiedź jest wyróżniana od razu.

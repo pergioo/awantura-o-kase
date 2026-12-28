@@ -20,6 +20,8 @@ export type CategoryDraw = {
 export interface GameState {
   game: GameWithCategoryQuestion | null;
   draw: CategoryDraw | null;
+  animateAnswerReveal: boolean;
+  instantReveal: boolean;
   clockOffset: number;
   connected: boolean;
   error: string | null;
@@ -32,9 +34,9 @@ export interface GameSlice extends GameState {
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;
-  showAnswers: (gameId: number) => void;
+  showAnswers: (gameId: number, answered: boolean) => void;
   toggleTimer: (gameId: number) => void;
-  revealAnswer: (gameId: number) => void;
+  revealAnswer: (gameId: number, animate: boolean) => void;
   finishRound: (
     gameId: number,
     options: { winnerId?: number; passPot?: boolean }
@@ -52,9 +54,10 @@ export interface GameSocketEvents {
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;
-  showAnswers: (gameId: number) => void;
+  showAnswers: (gameId: number, answered: boolean) => void;
   toggleTimer: (gameId: number) => void;
-  revealAnswer: (gameId: number) => void;
+  revealAnswer: (gameId: number, animate: boolean) => void;
+  revealMode: (animate: boolean) => void;
   finishRound: (
     gameId: number,
     options: { winnerId?: number; passPot?: boolean }

@@ -158,16 +158,26 @@ const runAnswering = (gameId: number) =>
     });
   });
 
-const showAnswers = (gameId: number) =>
+// answered: the team already gave its answer, so freeze the time instead of restarting it
+const showAnswers = (gameId: number, answered: boolean) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
     if (game.showAnswers) return;
-    const restart = !!game.answerEndTimestamp && !game.answerRevealed;
+    const end = game.answerRevealed ? null : game.answerEndTimestamp;
+    const stop = answered && game.isAnswerTime && end;
+    const restart = !answered && end;
     await tx.game.update({
       where: { id: gameId },
       data: {
         showAnswers: true,
+        ...(stop && {
+          isAnswerTime: false,
+          answerSecondsLeft: Math.max(
+            0,
+            Math.ceil((stop.getTime() - Date.now()) / 1000),
+          ),
+        }),
         ...(restart && {
           isAnswerTime: true,
           answerSecondsLeft: null,

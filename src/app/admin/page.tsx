@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, ReactNode, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { useShallow } from "zustand/react/shallow";
 
 import { Answers } from "@/components/Answers";
+import { GuidedRound } from "@/components/GuidedRound";
 import { Status } from "@/components/Status";
 import { Timer } from "@/components/Timer";
 import { Button } from "@/components/ui/button";
@@ -51,16 +52,23 @@ const Page = () => {
       toggleTimer: state.toggleTimer,
       revealAnswer: state.revealAnswer,
       finishRound: state.finishRound,
-    }))
+    })),
   );
   const { teams, closeAuction } = useTeamState(
     useShallow((state) => ({
       teams: state.teams,
       closeAuction: state.resetTeamsAuction,
-    }))
+    })),
   );
   const audio = useAudio();
   const [potInput, setPotInput] = useState("");
+  // Blokada na czas animacji u graczy (14 s + 3 s pokazania wyniku).
+  const [isSpinning, setIsSpinning] = useState(false);
+  useEffect(() => {
+    if (!isSpinning) return;
+    const timeout = setTimeout(() => setIsSpinning(false), 17000);
+    return () => clearTimeout(timeout);
+  }, [isSpinning]);
 
   const handlePotChange = (event: FormEvent) => {
     event.preventDefault();
@@ -74,12 +82,29 @@ const Page = () => {
     audio.play(tracks.drawing);
     audio.playLater(tracks.category, 16000);
     actions.drawCategory(game.id);
+    setIsSpinning(true);
   };
 
   const handleRunAnswer = () => {
     if (!game) return;
     audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
     actions.runAnswering(game.id);
+  };
+
+  const handleRedrawQuestion = () => {
+    if (!game || !confirm("Wylosować inne pytanie? Czas zacznie się od nowa."))
+      return;
+    audio.pause();
+    actions.drawQuestion(game.id);
+  };
+
+  const handleToggleHints = () => {
+    if (!game) return;
+    const show = !game.showAnswers;
+    // Czas startuje od nowa, więc muzyka też.
+    if (show && game.answerEndTimestamp && !game.answerRevealed)
+      audio.play(answerTracks[Math.floor(Math.random() * answerTracks.length)]);
+    actions.setShowAnswers(game.id, show);
   };
 
   const handleToggleTimer = () => {
@@ -97,7 +122,7 @@ const Page = () => {
 
   const finish = (
     message: string,
-    options: { winnerId?: number; passPot?: boolean }
+    options: { winnerId?: number; passPot?: boolean },
   ) => {
     if (!game || !confirm(message)) return;
     audio.pause();
@@ -133,160 +158,196 @@ const Page = () => {
         </Button>
       </div>
 
-      <div className="flex w-full flex-wrap gap-1" aria-label="Dźwięki">
-        {[...Object.values(tracks), ...answerTracks].map((track) => (
-          <Button
-            key={track.id}
-            size="sm"
-            variant={
-              audio.isPlaying && audio.track?.id === track.id
-                ? "default"
-                : "secondary"
-            }
-            onClick={() => audio.play(track)}
-          >
-            {track.label}
-          </Button>
-        ))}
-      </div>
-
       {!game ? (
         <Button size="lg" onClick={actions.initGame}>
           Rozpocznij nową grę
         </Button>
       ) : (
-        <div className="grid w-full items-start gap-3 md:grid-cols-2">
-          <Step number={1} title="Kategoria">
-            <p className="text-xl font-bold">{game.category?.title ?? "—"}</p>
-            <Button onClick={handleCategoryDraw} disabled={!!game.question}>
-              Wylosuj kategorię
-            </Button>
-          </Step>
+        <>
+          <GuidedRound
+            game={game}
+            isSpinning={isSpinning}
+            onDrawCategory={handleCategoryDraw}
+            onStartTime={handleRunAnswer}
+            onToggleTime={handleToggleTimer}
+            onToggleHints={handleToggleHints}
+            onRedrawQuestion={handleRedrawQuestion}
+            onReveal={handleReveal}
+            onFinish={finish}
+          />
+          <details className="w-full rounded-xl border p-3">
+            <summary className="cursor-pointer font-semibold">
+              Sterowanie ręczne (tylko do poprawiania pomyłek)
+            </summary>
+            <div className="mt-3 grid w-full items-start gap-3 md:grid-cols-2">
+              <Step number={1} title="Kategoria">
+                <p className="text-xl font-bold">
+                  {game.category?.title ?? "—"}
+                </p>
+                <Button onClick={handleCategoryDraw} disabled={!!game.question}>
+                  Wylosuj kategorię
+                </Button>
+              </Step>
 
-          <Step number={2} title="Licytacja">
-            <Button
-              onClick={() => actions.initPot(game.id)}
-              disabled={game.entryPaid}
-            >
-              {game.entryPaid
-                ? "Wpisowe pobrane ✓"
-                : `Pobierz wpisowe (${ROUND_COST} PLN)`}
-            </Button>
-            <Button variant="secondary" onClick={closeAuction}>
-              Zamknij licytację
-            </Button>
-            <form onSubmit={handlePotChange} className="flex gap-1">
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                value={potInput}
-                onChange={(e) => setPotInput(e.target.value)}
-                placeholder="Ręczna korekta puli"
-                aria-label="Ręczna korekta puli"
-              />
-              <Button type="submit" variant="outline">
-                Ustaw
-              </Button>
-            </form>
-          </Step>
+              <Step number={2} title="Licytacja">
+                <Button
+                  onClick={() => actions.initPot(game.id)}
+                  disabled={game.entryPaid}
+                >
+                  {game.entryPaid
+                    ? "Wpisowe pobrane ✓"
+                    : `Pobierz wpisowe (${ROUND_COST} PLN)`}
+                </Button>
+                <Button variant="secondary" onClick={closeAuction}>
+                  Zamknij licytację
+                </Button>
+                <form onSubmit={handlePotChange} className="flex gap-1">
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={potInput}
+                    onChange={(e) => setPotInput(e.target.value)}
+                    placeholder="Ręczna korekta puli"
+                    aria-label="Ręczna korekta puli"
+                  />
+                  <Button type="submit" variant="outline">
+                    Ustaw
+                  </Button>
+                </form>
+              </Step>
 
-          <Step number={3} title="Pytanie">
-            <Button
-              onClick={() => actions.drawQuestion(game.id)}
-              disabled={!game.categoryId || !!game.answerEndTimestamp}
-            >
-              {game.question ? "Wylosuj inne pytanie" : "Wylosuj pytanie"}
-            </Button>
-            {game.question && (
-              <>
-                <p className="font-semibold">{game.question.title}</p>
-                <Answers
-                  answers={game.question.answers}
-                  highlight
-                  className="text-sm"
-                />
+              <Step number={3} title="Pytanie">
+                <Button
+                  onClick={() =>
+                    game.question
+                      ? handleRedrawQuestion()
+                      : actions.drawQuestion(game.id)
+                  }
+                  disabled={!game.categoryId || !!game.answerRevealed}
+                >
+                  {game.question ? "Wylosuj inne pytanie" : "Wylosuj pytanie"}
+                </Button>
+                {game.question && (
+                  <>
+                    <p className="font-semibold">{game.question.title}</p>
+                    <Answers
+                      answers={game.question.answers}
+                      highlight
+                      className="text-sm"
+                    />
+                    <Button
+                      variant="secondary"
+                      aria-pressed={game.showAnswers}
+                      onClick={handleToggleHints}
+                    >
+                      {game.showAnswers ? "Ukryj" : "Pokaż"} podpowiedzi graczom
+                    </Button>
+                  </>
+                )}
+              </Step>
+
+              <Step number={4} title="Odpowiedź">
+                <Button
+                  variant="success"
+                  onClick={handleRunAnswer}
+                  disabled={!game.question}
+                >
+                  {game.answerEndTimestamp ? "Zrestartuj czas" : "Start czasu"}
+                </Button>
                 <Button
                   variant="secondary"
-                  aria-pressed={game.showAnswers}
-                  onClick={() =>
-                    actions.setShowAnswers(game.id, !game.showAnswers)
-                  }
+                  onClick={handleToggleTimer}
+                  disabled={!game.isAnswerTime && !canResume}
                 >
-                  {game.showAnswers ? "Ukryj" : "Pokaż"} podpowiedzi graczom
-                </Button>
-              </>
-            )}
-          </Step>
-
-          <Step number={4} title="Odpowiedź">
-            <Button
-              variant="success"
-              onClick={handleRunAnswer}
-              disabled={!game.question}
-            >
-              {game.answerEndTimestamp ? "Zrestartuj czas" : "Start czasu"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={handleToggleTimer}
-              disabled={!game.isAnswerTime && !canResume}
-            >
-              {!game.isAnswerTime && canResume ? "Wznów czas" : "Pauza"}
-            </Button>
-            <Button
-              onClick={handleReveal}
-              disabled={!game.question || game.answerRevealed}
-            >
-              Odkryj poprawną odpowiedź
-            </Button>
-          </Step>
-
-          <div className="md:col-span-2">
-            <Step number={5} title="Zakończ rundę">
-              <p className="label">Dobra odpowiedź — pula dla:</p>
-              <div className="flex flex-wrap gap-2">
-                {teams.map((team) => (
-                  <Button
-                    key={team.id}
-                    variant="outline"
-                    className="border-2"
-                    style={{ borderColor: team.color }}
-                    onClick={() =>
-                      finish(
-                        `Przyznać ${game.pot} PLN drużynie ${team.name}?`,
-                        { winnerId: team.id }
-                      )
-                    }
-                  >
-                    {team.name}
-                  </Button>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-2 border-t pt-3">
-                <Button
-                  onClick={() =>
-                    finish("Przenieść pulę do następnej rundy?", {
-                      passPot: true,
-                    })
-                  }
-                >
-                  Zła odpowiedź — pula przechodzi
+                  {!game.isAnswerTime && canResume ? "Wznów czas" : "Pauza"}
                 </Button>
                 <Button
-                  variant="destructive"
-                  onClick={() => finish("Następna runda? Pula przepadnie.", {})}
+                  onClick={handleReveal}
+                  disabled={!game.question || game.answerRevealed}
                 >
-                  Następna runda bez puli
+                  Odkryj poprawną odpowiedź
                 </Button>
+              </Step>
+
+              <div className="md:col-span-2">
+                <Step number={5} title="Zakończ rundę">
+                  <p className="label">Dobra odpowiedź — pula dla:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {teams.map((team) => (
+                      <Button
+                        key={team.id}
+                        variant="outline"
+                        className="border-2"
+                        style={{ borderColor: team.color }}
+                        onClick={() =>
+                          finish(
+                            `Przyznać ${game.pot} PLN drużynie ${team.name}?`,
+                            { winnerId: team.id },
+                          )
+                        }
+                      >
+                        {team.name}
+                      </Button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2 border-t pt-3">
+                    <Button
+                      onClick={() =>
+                        finish("Przenieść pulę do następnej rundy?", {
+                          passPot: true,
+                        })
+                      }
+                    >
+                      Zła odpowiedź — pula przechodzi
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() =>
+                        finish("Następna runda? Pula przepadnie.", {})
+                      }
+                    >
+                      Następna runda bez puli
+                    </Button>
+                  </div>
+                </Step>
               </div>
-            </Step>
-          </div>
-        </div>
+            </div>
+          </details>
+        </>
       )}
 
-      <Teams isAdmin />
-      <NewTeam />
+      <details className="w-full rounded-xl border p-3">
+        <summary className="cursor-pointer font-semibold">Dźwięki</summary>
+        <div className="mt-3">
+          <div className="flex w-full flex-wrap gap-1" aria-label="Dźwięki">
+            {[...Object.values(tracks), ...answerTracks].map((track) => (
+              <Button
+                key={track.id}
+                size="sm"
+                variant={
+                  audio.isPlaying && audio.track?.id === track.id
+                    ? "default"
+                    : "secondary"
+                }
+                onClick={() => audio.play(track)}
+              >
+                {track.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </details>
+
+      <details className="w-full rounded-xl border p-3" open={!teams.length}>
+        <summary className="cursor-pointer font-semibold">
+          Drużyny (dodawanie i korekty)
+        </summary>
+        <div className="mt-3 flex flex-col items-center gap-3">
+          <Teams isAdmin />
+          <NewTeam />
+        </div>
+      </details>
     </main>
   );
 };

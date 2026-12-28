@@ -21,13 +21,23 @@ const createGame = (tx: Prisma.TransactionClient, pot = 0) =>
     data: { pot, isAnswerTime: false, showAnswers: false, finished: false },
   });
 
-const findActiveGame = async (
-  tx: Prisma.TransactionClient,
-  gameId: number
-) => {
+const findActiveGame = async (tx: Prisma.TransactionClient, gameId: number) => {
   const game = await tx.game.findUnique({ where: { id: gameId } });
-  if (!game || game.finished) throw new GameError("Ta runda już się skończyła.");
+  if (!game || game.finished)
+    throw new GameError("Ta runda już się skończyła.");
   return game;
+};
+
+/** Niewykorzystane pytania - także bez powtórek o tej samej treści. */
+const unusedQuestions = async (tx: Prisma.TransactionClient) => {
+  const used = await tx.question.findMany({
+    where: { Game: { some: {} } },
+    select: { title: true },
+  });
+  return {
+    Game: { none: {} },
+    title: { notIn: used.map((question) => question.title) },
+  } satisfies Prisma.QuestionWhereInput;
 };
 
 const initGame = () =>
@@ -54,7 +64,7 @@ const drawCategory = (gameId: number) =>
     // w której zostały niewykorzystane pytania.
     const categories = await tx.category.findMany();
     const available = await tx.category.findMany({
-      where: { questions: { some: { Game: { none: {} } } } },
+      where: { questions: { some: await unusedQuestions(tx) } },
     });
     if (!available.length)
       throw new GameError("Brak kategorii z niewykorzystanymi pytaniami.");
@@ -96,24 +106,45 @@ const initPot = (gameId: number) =>
     });
   });
 
+/** Losuje pytanie; wywołane ponownie podmienia je na inne. */
 const drawQuestion = (gameId: number) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (!game.categoryId) throw new GameError("Najpierw wylosuj kategorię.");
-    if (game.answerEndTimestamp)
-      throw new GameError("Odpowiadanie już się rozpoczęło.");
+    if (game.answerRevealed)
+      throw new GameError("Odpowiedź jest już odkryta - zakończ rundę.");
 
     const questions = await tx.question.findMany({
-      where: { categoryId: game.categoryId, Game: { none: {} } },
+      where: { categoryId: game.categoryId, ...(await unusedQuestions(tx)) },
       select: { id: true },
     });
     if (!questions.length)
       throw new GameError("W tej kategorii nie ma już nowych pytań.");
 
+    // Pominięte pytanie zapisujemy jako wykorzystane, żeby nie wróciło.
+    if (game.questionId) {
+      await tx.game.create({
+        data: {
+          pot: 0,
+          categoryId: game.categoryId,
+          questionId: game.questionId,
+          isAnswerTime: false,
+          showAnswers: false,
+          finished: true,
+        },
+      });
+    }
+
     const { id } = questions[Math.floor(Math.random() * questions.length)];
     await tx.game.update({
       where: { id: gameId },
-      data: { questionId: id, showAnswers: false },
+      data: {
+        questionId: id,
+        showAnswers: false,
+        isAnswerTime: false,
+        answerEndTimestamp: null,
+        answerSecondsLeft: null,
+      },
     });
   });
 
@@ -138,7 +169,20 @@ const setShowAnswers = (gameId: number, showAnswers: boolean) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (!game.questionId) throw new GameError("Najpierw wylosuj pytanie.");
-    await tx.game.update({ where: { id: gameId }, data: { showAnswers } });
+    // Pokazanie wariantów w trakcie odpowiadania daje pełną minutę od nowa.
+    const restart =
+      showAnswers && !!game.answerEndTimestamp && !game.answerRevealed;
+    await tx.game.update({
+      where: { id: gameId },
+      data: {
+        showAnswers,
+        ...(restart && {
+          isAnswerTime: true,
+          answerSecondsLeft: null,
+          answerEndTimestamp: new Date(Date.now() + ANSWER_SECONDS * 1000),
+        }),
+      },
+    });
   });
 
 const toggleTimer = (gameId: number) =>
@@ -149,7 +193,7 @@ const toggleTimer = (gameId: number) =>
 
     if (game.isAnswerTime) {
       const left = Math.ceil(
-        (game.answerEndTimestamp.getTime() - Date.now()) / 1000
+        (game.answerEndTimestamp.getTime() - Date.now()) / 1000,
       );
       await tx.game.update({
         where: { id: gameId },
@@ -164,7 +208,7 @@ const toggleTimer = (gameId: number) =>
           isAnswerTime: true,
           answerSecondsLeft: null,
           answerEndTimestamp: new Date(
-            Date.now() + game.answerSecondsLeft * 1000
+            Date.now() + game.answerSecondsLeft * 1000,
           ),
         },
       });
@@ -181,7 +225,8 @@ const revealAnswer = (gameId: number) =>
         answerRevealed: true,
         showAnswers: true,
         isAnswerTime: false,
-        answerSecondsLeft: 0,
+        answerSecondsLeft: null,
+        answerEndTimestamp: null,
       },
     });
   });
@@ -194,7 +239,7 @@ const revealAnswer = (gameId: number) =>
  */
 const finishRound = (
   gameId: number,
-  { winnerId, passPot }: { winnerId?: number; passPot?: boolean }
+  { winnerId, passPot }: { winnerId?: number; passPot?: boolean },
 ) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);

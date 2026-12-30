@@ -1,13 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Check,
-  Database,
-  ExternalLink,
-  LogOut,
   Pause,
   Pencil,
   Play,
@@ -18,8 +13,8 @@ import {
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
-import { logoutAdmin } from "@/actions/adminAuth";
 import { fetchAvailableCategories } from "@/actions/allCategories";
+import { AdminNav } from "@/components/AdminNav";
 import { GuidedRound } from "@/components/GuidedRound";
 import { Status } from "@/components/Status";
 import { Timer } from "@/components/Timer";
@@ -40,7 +35,6 @@ type CategoryOption = {
 };
 
 const AdminPanel = () => {
-  const router = useRouter();
   const game = useGameState((state) => state.game);
   const actions = useGameState(
     useShallow((state) => ({
@@ -192,12 +186,6 @@ const AdminPanel = () => {
     actions.resetGame();
   };
 
-  const handleLogout = async () => {
-    audio.pause();
-    await logoutAdmin();
-    router.refresh();
-  };
-
   const handleTrackClick = (track: Track) => {
     if (audio.isPlaying && audio.track?.id === track.id) audio.pause();
     else audio.play(track);
@@ -215,6 +203,7 @@ const AdminPanel = () => {
     <main className="view">
       <audio {...audio.audioProps} />
       <Status />
+      <AdminNav onBeforeLogout={audio.pause} />
 
       <header className="sticky top-0 z-40 flex w-full flex-wrap items-center justify-between gap-3 rounded-b-xl border bg-card/95 px-4 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center gap-4">
@@ -484,24 +473,10 @@ const AdminPanel = () => {
 
           <section
             aria-label="Zarządzanie grą"
-            className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5"
+            className="flex flex-col gap-2 rounded-xl border bg-card p-3.5"
           >
             <h2 className="text-sm font-bold">Zarządzanie grą</h2>
-            <div className="grid grid-cols-2 gap-1.5">
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/" target="_blank" rel="noreferrer">
-                  <ExternalLink className="size-3.5" />
-                  Ekran graczy
-                </Link>
-              </Button>
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/database">
-                  <Database className="size-3.5" />
-                  Baza pytań
-                </Link>
-              </Button>
-            </div>
-            <div className="flex flex-col gap-1.5 border-t pt-2">
+            <div className="flex flex-col gap-1.5">
               {game && (
                 <Button
                   type="button"
@@ -528,16 +503,6 @@ const AdminPanel = () => {
               >
                 <RotateCcw className="size-3.5" />
                 Resetuj całą grę
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="justify-start text-xs text-muted-foreground"
-                onClick={handleLogout}
-              >
-                <LogOut className="size-3.5" />
-                Wyloguj
               </Button>
             </div>
           </section>

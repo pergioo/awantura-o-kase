@@ -1,18 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Database,
-  LogOut,
-  Plus,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { Database, Plus, RefreshCw, X } from "lucide-react";
 
-import { logoutAdmin } from "@/actions/adminAuth";
 import {
   createQuestionsDatabase,
   deleteCategory,
@@ -20,6 +10,7 @@ import {
   deleteQuestionsDatabase,
   getQuestionsDatabase,
 } from "@/actions/questionsDatabase";
+import { AdminNav } from "@/components/AdminNav";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +26,6 @@ const DatabaseManager = ({
 }: {
   initialCategories: DatabaseCategory[];
 }) => {
-  const router = useRouter();
   const [categories, setCategories] =
     useState<DatabaseCategory[]>(initialCategories);
   const [activeView, setActiveView] = useState<View>("browse");
@@ -151,13 +141,10 @@ const DatabaseManager = ({
     );
   };
 
-  const handleLogout = async () => {
-    await logoutAdmin();
-    router.refresh();
-  };
-
   return (
     <main className="view">
+      <AdminNav />
+
       <header className="flex w-full flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">Baza pytań</h1>
@@ -216,24 +203,6 @@ const DatabaseManager = ({
               className={cn("size-4", isRefreshing && "animate-spin")}
             />
             Odśwież
-          </Button>
-
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/admin">
-              <ArrowLeft className="size-4" />
-              Panel admina
-            </Link>
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            className="text-muted-foreground"
-          >
-            <LogOut className="size-4" />
-            Wyloguj
           </Button>
         </div>
       </header>

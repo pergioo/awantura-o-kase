@@ -9,8 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { FormPlayer } from "@/features/team/types";
 import { useTeamState } from "@/store";
+import { cn } from "@/lib/utils";
 
-const NewTeam = () => {
+const NewTeam = ({
+  onCreated,
+  className,
+}: {
+  onCreated?: () => void;
+  className?: string;
+} = {}) => {
   const createTeam = useTeamState((state) => state.createTeam);
   const [name, setName] = useState("");
   const [color, setColor] = useState("#f5c542");
@@ -46,12 +53,16 @@ const NewTeam = () => {
     setPlayers([]);
     setPlayerName("");
     setError("");
+    onCreated?.();
   };
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-md flex-col gap-3 rounded-xl border bg-card p-4"
+      className={cn(
+        "flex w-full max-w-md flex-col gap-3 rounded-xl border bg-card p-4",
+        className
+      )}
     >
       <h2 className="text-lg font-bold">Nowa drużyna</h2>
       <div className="flex gap-2">

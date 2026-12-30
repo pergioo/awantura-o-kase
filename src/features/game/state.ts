@@ -26,6 +26,9 @@ const useGameState = createStore<GameSlice>({
     socket.on("categoryDrawn", (winner, categories) =>
       set({ draw: { key: Date.now(), winner, categories } })
     );
+    socket.on("gameReset", () =>
+      set({ draw: null, animateAnswerReveal: false, instantReveal: false })
+    );
     socket.on("errorMessage", (error) => set({ error }));
     sockets.teams.on("errorMessage", (error) => set({ error }));
 
@@ -51,6 +54,7 @@ const useGameState = createStore<GameSlice>({
         socket.emit("revealAnswer", gameId, animate),
       finishRound: (gameId, options) =>
         socket.emit("finishRound", gameId, options),
+      resetGame: () => socket.emit("resetGame"),
       clearError: () => set({ error: null }),
     };
   },

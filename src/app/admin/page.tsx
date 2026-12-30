@@ -1,42 +1,33 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  Database,
+  ExternalLink,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
-import { Answers } from "@/components/Answers";
 import { GuidedRound } from "@/components/GuidedRound";
 import { Status } from "@/components/Status";
 import { Timer } from "@/components/Timer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NewTeam } from "@/features/team/components/NewTeam";
-import { Teams } from "@/features/team/components/Teams";
-import { useGameState, useTeamState } from "@/store";
-import { answerTracks, tracks } from "@/lib/tracks";
+import { useGameState } from "@/store";
+import { answerTracks, tracks, type Track } from "@/lib/tracks";
 import { useAudio } from "@/lib/useAudio";
-import { ROUND_COST } from "@/lib/constans";
+import { INIT_BALANCE } from "@/lib/constans";
 import { formatNumber } from "@/lib/utils";
 
-const Step = ({
-  number,
-  title,
-  children,
-}: {
-  number: number;
-  title: string;
-  children: ReactNode;
-}) => (
-  <section className="flex w-full flex-col gap-3 rounded-xl border bg-card p-4">
-    <h2 className="flex items-center gap-2 font-bold">
-      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">
-        {number}
-      </span>
-      {title}
-    </h2>
-    {children}
-  </section>
-);
+import { AdminTeams } from "./AdminTeams";
 
 const Page = () => {
   const game = useGameState((state) => state.game);
@@ -45,35 +36,40 @@ const Page = () => {
       initGame: state.initGame,
       updatePot: state.updatePot,
       drawCategory: state.drawCategory,
-      initPot: state.initPot,
       drawQuestion: state.drawQuestion,
       runAnswering: state.runAnswering,
       showAnswers: state.showAnswers,
       toggleTimer: state.toggleTimer,
       revealAnswer: state.revealAnswer,
       finishRound: state.finishRound,
+      resetGame: state.resetGame,
     })),
   );
-  const { teams, closeAuction } = useTeamState(
-    useShallow((state) => ({
-      teams: state.teams,
-      closeAuction: state.resetTeamsAuction,
-    })),
-  );
+
   const audio = useAudio();
+  const [editingPot, setEditingPot] = useState(false);
   const [potInput, setPotInput] = useState("");
   const [isSpinning, setIsSpinning] = useState(false);
+  const [showNewTeam, setShowNewTeam] = useState(false);
+  const teamsSectionRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!isSpinning) return;
     const timeout = setTimeout(() => setIsSpinning(false), 17000);
     return () => clearTimeout(timeout);
   }, [isSpinning]);
 
+  const openPotEdit = () => {
+    if (!game) return;
+    setPotInput(String(game.pot));
+    setEditingPot(true);
+  };
+
   const handlePotChange = (event: FormEvent) => {
     event.preventDefault();
     if (!game || potInput === "") return;
     actions.updatePot(game.id, Number(potInput));
-    setPotInput("");
+    setEditingPot(false);
   };
 
   const handleCategoryDraw = () => {
@@ -132,224 +128,290 @@ const Page = () => {
     actions.finishRound(game.id, options);
   };
 
+  const handleResetGame = () => {
+    if (
+      !confirm(
+        `Zresetować całą grę?\n\nWyzeruje to pulę, historię rund (wszystkie pytania wrócą do puli) oraz przywróci budżet każdej drużyny do ${formatNumber(INIT_BALANCE)} PLN.`,
+      )
+    )
+      return;
+    audio.pause();
+    setIsSpinning(false);
+    setEditingPot(false);
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith("leader-")) sessionStorage.removeItem(key);
+      }
+    } catch {}
+    actions.resetGame();
+  };
+
+  const handleTrackClick = (track: Track) => {
+    if (audio.isPlaying && audio.track?.id === track.id) audio.pause();
+    else audio.play(track);
+  };
+
+  const handleScrollToAddTeam = () => {
+    setShowNewTeam(true);
+    teamsSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
   const canResume = !!game?.answerSecondsLeft;
+  const canToggleTimer = !!game && (game.isAnswerTime || canResume);
 
   return (
     <main className="view">
       <audio {...audio.audioProps} />
       <Status />
 
-      <div className="sticky top-0 z-40 flex w-full flex-wrap items-center justify-between gap-3 rounded-b-xl border bg-card/95 px-4 py-3 backdrop-blur">
-        <div>
-          <p className="label">Pula</p>
-          <p className="text-2xl font-extrabold text-primary tabular-nums">
-            {formatNumber(game?.pot ?? 0)} PLN
-          </p>
+      <header className="sticky top-0 z-40 flex w-full flex-wrap items-center justify-between gap-3 rounded-b-xl border bg-card/95 px-4 py-3 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="min-w-0">
+            <p className="label">Pula</p>
+            {editingPot && game ? (
+              <form
+                onSubmit={handlePotChange}
+                className="mt-0.5 flex items-center gap-1"
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  step={1}
+                  autoFocus
+                  value={potInput}
+                  onChange={(e) => setPotInput(e.target.value)}
+                  aria-label="Ręczna korekta puli"
+                  className="h-8 w-28 text-sm font-bold tabular-nums"
+                />
+                <Button
+                  type="submit"
+                  size="icon-xs"
+                  variant="default"
+                  aria-label="Zapisz pulę"
+                >
+                  <Check className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => setEditingPot(false)}
+                  aria-label="Anuluj korektę puli"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <p className="text-xl font-extrabold text-primary tabular-nums sm:text-2xl">
+                  {formatNumber(game?.pot ?? 0)} PLN
+                </p>
+                {game && (
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    onClick={openPotEdit}
+                    aria-label="Ręczna korekta puli"
+                    title="Ręczna korekta puli"
+                    className="text-muted-foreground"
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="hidden border-l pl-4 sm:block">
+            <p className="label">Kategoria</p>
+            <p className="max-w-52 truncate text-sm font-bold">
+              {game?.category?.title ?? "—"}
+            </p>
+          </div>
         </div>
-        <Timer className="text-3xl" />
+
+        <div className="flex items-center gap-2">
+          <Timer className="text-2xl sm:text-3xl" />
+          {canToggleTimer && (
+            <Button
+              type="button"
+              size="icon"
+              variant="secondary"
+              onClick={handleToggleTimer}
+              aria-label={game?.isAnswerTime ? "Pauza czasu" : "Wznów czas"}
+              title={game?.isAnswerTime ? "Pauza czasu" : "Wznów czas"}
+            >
+              {game?.isAnswerTime ? (
+                <Pause className="size-4" />
+              ) : (
+                <Play className="size-4" />
+              )}
+            </Button>
+          )}
+          {game?.question && game.answerEndTimestamp && !game.answerRevealed && (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              onClick={handleRunAnswer}
+              aria-label="Zrestartuj czas"
+              title="Zrestartuj czas"
+            >
+              <RotateCcw className="size-4" />
+            </Button>
+          )}
+        </div>
+
         <Button
-          variant="secondary"
+          type="button"
+          size="sm"
+          variant={audio.isPlaying ? "default" : "secondary"}
           onClick={audio.isPlaying ? audio.pause : audio.resume}
           disabled={!audio.track}
         >
           {audio.isPlaying ? (
-            <PauseIcon className="size-4" />
+            <Pause className="size-4" />
           ) : (
-            <PlayIcon className="size-4" />
+            <Play className="size-4" />
           )}
-          {audio.track?.label ?? "Brak dźwięku"}
+          {audio.track?.label ?? "Cisza"}
         </Button>
-      </div>
+      </header>
 
-      {!game ? (
-        <Button size="lg" onClick={actions.initGame}>
-          Rozpocznij nową grę
-        </Button>
-      ) : (
-        <>
-          <GuidedRound
-            game={game}
-            isSpinning={isSpinning}
-            onDrawCategory={handleCategoryDraw}
-            onStartTime={handleRunAnswer}
-            onToggleTime={handleToggleTimer}
-            onShowHints={handleShowHints}
-            onAnswered={handleAnswered}
-            onRedrawQuestion={handleRedrawQuestion}
-            onReveal={handleReveal}
-            onFinish={finish}
-          />
-          <details className="w-full rounded-xl border p-3">
-            <summary className="cursor-pointer font-semibold">
-              Sterowanie ręczne (tylko do poprawiania pomyłek)
-            </summary>
-            <div className="mt-3 grid w-full items-start gap-3 md:grid-cols-2">
-              <Step number={1} title="Kategoria">
-                <p className="text-xl font-bold">
-                  {game.category?.title ?? "—"}
+      <div className="grid w-full items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {!game ? (
+            <section className="panel gap-4 py-12">
+              <div className="space-y-1">
+                <h1 className="text-2xl font-extrabold">Panel prowadzącego</h1>
+                <p className="text-sm text-muted-foreground">
+                  Utwórz nową grę, aby losować kategorie i prowadzić licytacje.
                 </p>
-                <Button onClick={handleCategoryDraw} disabled={!!game.question}>
-                  Wylosuj kategorię
-                </Button>
-              </Step>
-
-              <Step number={2} title="Licytacja">
-                <Button
-                  onClick={() => actions.initPot(game.id)}
-                  disabled={game.entryPaid}
-                >
-                  {game.entryPaid
-                    ? "Wpisowe pobrane ✓"
-                    : `Pobierz wpisowe (${ROUND_COST} PLN)`}
-                </Button>
-                <Button variant="secondary" onClick={closeAuction}>
-                  Zamknij licytację
-                </Button>
-                <form onSubmit={handlePotChange} className="flex gap-1">
-                  <Input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={potInput}
-                    onChange={(e) => setPotInput(e.target.value)}
-                    placeholder="Ręczna korekta puli"
-                    aria-label="Ręczna korekta puli"
-                  />
-                  <Button type="submit" variant="outline">
-                    Ustaw
-                  </Button>
-                </form>
-              </Step>
-
-              <Step number={3} title="Pytanie">
-                <Button
-                  onClick={() =>
-                    game.question
-                      ? handleRedrawQuestion()
-                      : actions.drawQuestion(game.id)
-                  }
-                  disabled={!game.categoryId || !!game.answerRevealed}
-                >
-                  {game.question ? "Wylosuj inne pytanie" : "Wylosuj pytanie"}
-                </Button>
-                {game.question && (
-                  <>
-                    <p className="font-semibold">{game.question.title}</p>
-                    <Answers
-                      answers={game.question.answers}
-                      highlight
-                      className="text-sm"
-                    />
-                    {!game.showAnswers && (
-                      <Button variant="secondary" onClick={handleShowHints}>
-                        Pokaż podpowiedzi graczom
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Step>
-
-              <Step number={4} title="Odpowiedź">
-                <Button
-                  variant="success"
-                  onClick={handleRunAnswer}
-                  disabled={!game.question}
-                >
-                  {game.answerEndTimestamp ? "Zrestartuj czas" : "Start czasu"}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={handleToggleTimer}
-                  disabled={!game.isAnswerTime && !canResume}
-                >
-                  {!game.isAnswerTime && canResume ? "Wznów czas" : "Pauza"}
-                </Button>
-                <Button
-                  onClick={() => handleReveal(false)}
-                  disabled={!game.question || game.answerRevealed}
-                >
-                  Odkryj poprawną odpowiedź
-                </Button>
-              </Step>
-
-              <div className="md:col-span-2">
-                <Step number={5} title="Zakończ rundę">
-                  <p className="label">Dobra odpowiedź — pula dla:</p>
-                  <div className="flex flex-wrap gap-2">
-                    {teams.map((team) => (
-                      <Button
-                        key={team.id}
-                        variant="outline"
-                        className="border-2"
-                        style={{ borderColor: team.color }}
-                        onClick={() =>
-                          finish(
-                            `Przyznać ${game.pot} PLN drużynie ${team.name}?`,
-                            { winnerId: team.id },
-                          )
-                        }
-                      >
-                        {team.name}
-                      </Button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-2 border-t pt-3">
-                    <Button
-                      onClick={() =>
-                        finish("Przenieść pulę do następnej rundy?", {
-                          passPot: true,
-                        })
-                      }
-                    >
-                      Zła odpowiedź — pula przechodzi
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={() =>
-                        finish("Następna runda? Pula przepadnie.", {})
-                      }
-                    >
-                      Następna runda bez puli
-                    </Button>
-                  </div>
-                </Step>
               </div>
-            </div>
-          </details>
-        </>
-      )}
-
-      <details className="w-full rounded-xl border p-3">
-        <summary className="cursor-pointer font-semibold">Dźwięki</summary>
-        <div className="mt-3">
-          <div className="flex w-full flex-wrap gap-1" aria-label="Dźwięki">
-            {[...Object.values(tracks), ...answerTracks].map((track) => (
-              <Button
-                key={track.id}
-                size="sm"
-                variant={
-                  audio.isPlaying && audio.track?.id === track.id
-                    ? "default"
-                    : "secondary"
-                }
-                onClick={() => audio.play(track)}
-              >
-                {track.label}
+              <Button size="lg" onClick={actions.initGame}>
+                <Play className="size-4" />
+                Rozpocznij nową grę
               </Button>
-            ))}
-          </div>
+            </section>
+          ) : (
+            <GuidedRound
+              game={game}
+              isSpinning={isSpinning}
+              onDrawCategory={handleCategoryDraw}
+              onStartTime={handleRunAnswer}
+              onToggleTime={handleToggleTimer}
+              onShowHints={handleShowHints}
+              onAnswered={handleAnswered}
+              onRedrawQuestion={handleRedrawQuestion}
+              onReveal={handleReveal}
+              onFinish={finish}
+              onAddTeamClick={handleScrollToAddTeam}
+            />
+          )}
         </div>
-      </details>
 
-      <details className="w-full rounded-xl border p-3" open={!teams.length}>
-        <summary className="cursor-pointer font-semibold">
-          Drużyny (dodawanie i korekty)
-        </summary>
-        <div className="mt-3 flex flex-col items-center gap-3">
-          <Teams isAdmin />
-          <NewTeam />
-        </div>
-      </details>
+        <aside className="flex min-w-0 flex-col gap-4">
+          <div ref={teamsSectionRef}>
+            <AdminTeams
+              showNewForm={showNewTeam}
+              onToggleNewForm={setShowNewTeam}
+            />
+          </div>
+
+          <section
+            aria-label="Dźwięki"
+            className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5"
+          >
+            <h2 className="flex items-center gap-1.5 text-sm font-bold">
+              <Volume2 className="size-4 text-primary" />
+              Dźwięki
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.values(tracks).map((track) => {
+                const active = audio.isPlaying && audio.track?.id === track.id;
+                return (
+                  <Button
+                    key={track.id}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "secondary"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => handleTrackClick(track)}
+                  >
+                    {track.label}
+                  </Button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5 border-t pt-2">
+              {answerTracks.map((track) => {
+                const active = audio.isPlaying && audio.track?.id === track.id;
+                return (
+                  <Button
+                    key={track.id}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => handleTrackClick(track)}
+                  >
+                    {track.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section
+            aria-label="Zarządzanie grą"
+            className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5"
+          >
+            <h2 className="text-sm font-bold">Zarządzanie grą</h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/" target="_blank" rel="noreferrer">
+                  <ExternalLink className="size-3.5" />
+                  Ekran graczy
+                </Link>
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/database">
+                  <Database className="size-3.5" />
+                  Baza pytań
+                </Link>
+              </Button>
+            </div>
+            <div className="flex flex-col gap-1.5 border-t pt-2">
+              {game && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="justify-start text-xs text-muted-foreground"
+                  onClick={() =>
+                    finish("Przejść do następnej rundy? Obecna pula przepadnie.", {})
+                  }
+                >
+                  <SkipForward className="size-3.5" />
+                  Pomiń rundę (bez puli)
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                className="justify-start text-xs"
+                onClick={handleResetGame}
+              >
+                <RotateCcw className="size-3.5" />
+                Resetuj całą grę
+              </Button>
+            </div>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 };

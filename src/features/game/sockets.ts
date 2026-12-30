@@ -5,6 +5,7 @@ import {
   getGame,
   initGame,
   initPot,
+  resetGame,
   revealAnswer,
   runAnswering,
   showAnswers,
@@ -43,6 +44,13 @@ const gameSocketEvents = ({ game, teams }: Namespaces) => {
       })
     );
     socket.on("finishRound", run(finishRound));
+    socket.on(
+      "resetGame",
+      run(async () => {
+        await resetGame();
+        game.emit("gameReset");
+      })
+    );
     socket.on(
       "drawCategory",
       run(async (gameId: number) => {

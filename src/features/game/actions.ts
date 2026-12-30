@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { ANSWER_SECONDS, ROUND_COST } from "@/lib/constans";
+import { ANSWER_SECONDS, INIT_BALANCE, ROUND_COST } from "@/lib/constans";
 import { GameError } from "@/lib/errors";
 
 const include = {
@@ -250,6 +250,15 @@ const finishRound = (
     await createGame(tx, passPot && !winnerId ? game.pot : 0);
   });
 
+const resetGame = () =>
+  prisma.$transaction(async (tx) => {
+    await tx.game.deleteMany();
+    await tx.team.updateMany({
+      data: { balance: INIT_BALANCE, inAuction: 0 },
+    });
+    await createGame(tx, 0);
+  });
+
 export {
   getGame,
   initGame,
@@ -262,4 +271,5 @@ export {
   toggleTimer,
   revealAnswer,
   finishRound,
+  resetGame,
 };

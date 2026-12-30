@@ -41,12 +41,14 @@ export interface GameSlice extends GameState {
     gameId: number,
     options: { winnerId?: number; passPot?: boolean }
   ) => void;
+  resetGame: () => void;
   clearError: () => void;
 }
 
 export interface GameSocketEvents {
   game: (game: GameWithCategoryQuestion | null, serverNow: number) => void;
   categoryDrawn: (winner: string, categories: string[]) => void;
+  gameReset: () => void;
   errorMessage: (message: string) => void;
   initGame: () => void;
   updatePot: (gameId: number, pot: number) => void;
@@ -62,4 +64,5 @@ export interface GameSocketEvents {
     gameId: number,
     options: { winnerId?: number; passPot?: boolean }
   ) => void;
+  resetGame: () => void;
 }

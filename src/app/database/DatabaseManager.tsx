@@ -1,8 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Database, Lock, Plus, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Database,
+  LogOut,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 
+import { logoutAdmin } from "@/actions/adminAuth";
 import {
   createQuestionsDatabase,
   deleteCategory,
@@ -11,7 +21,6 @@ import {
   getQuestionsDatabase,
 } from "@/actions/questionsDatabase";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { DatabaseBrowser, pluralize } from "./DatabaseBrowser";
@@ -26,14 +35,13 @@ const DatabaseManager = ({
 }: {
   initialCategories: DatabaseCategory[];
 }) => {
+  const router = useRouter();
   const [categories, setCategories] =
     useState<DatabaseCategory[]>(initialCategories);
   const [activeView, setActiveView] = useState<View>("browse");
-  const [password, setPassword] = useState("");
   const [status, setStatus] = useState<StatusState>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const stats = useMemo(() => {
     const totalQuestions = categories.reduce(
@@ -63,17 +71,13 @@ const DatabaseManager = ({
       if (!silent) setStatusMessage("Odświeżono bazę pytań.");
     } catch {
       if (!silent)
-        setStatusMessage("Nie udało się odświeżyć bazy. Sprawdź logi serwera.", true);
+        setStatusMessage(
+          "Nie udało się odświeżyć bazy. Sprawdź logi serwera.",
+          true
+        );
     } finally {
       setIsRefreshing(false);
     }
-  };
-
-  const requirePassword = () => {
-    if (password) return true;
-    setStatusMessage("Wpisz hasło, aby wykonać tę operację.", true);
-    passwordInputRef.current?.focus();
-    return false;
   };
 
   const runMutation = async (
@@ -87,7 +91,6 @@ const DatabaseManager = ({
       const error = await action();
       if (error) {
         setStatusMessage(error, true);
-        if (error === "Złe hasło.") passwordInputRef.current?.focus();
         return false;
       }
       await refreshDatabase(true);
@@ -101,27 +104,23 @@ const DatabaseManager = ({
     }
   };
 
-  const handleImport = async (json: string) => {
-    if (!requirePassword()) return false;
-    return runMutation(
-      () => createQuestionsDatabase(json, password),
+  const handleImport = async (json: string) =>
+    runMutation(
+      () => createQuestionsDatabase(json),
       "Zapisywanie…",
       "Dodano pytania."
     );
-  };
 
   const handleDeleteAll = async () => {
-    if (!requirePassword()) return;
     if (!confirm("Usunąć WSZYSTKIE kategorie i pytania?")) return;
     await runMutation(
-      () => deleteQuestionsDatabase(password),
+      () => deleteQuestionsDatabase(),
       "Usuwanie bazy…",
       "Baza pytań została usunięta."
     );
   };
 
   const handleDeleteCategory = async (category: DatabaseCategory) => {
-    if (!requirePassword()) return;
     const count = category.questions.length;
     const confirmation =
       count > 0
@@ -129,7 +128,7 @@ const DatabaseManager = ({
         : `Usunąć pustą kategorię „${category.title}”?`;
     if (!confirm(confirmation)) return;
     await runMutation(
-      () => deleteCategory(category.id, password),
+      () => deleteCategory(category.id),
       "Usuwanie kategorii…",
       `Usunięto kategorię „${category.title}”.`
     );
@@ -139,14 +138,22 @@ const DatabaseManager = ({
     question: DatabaseQuestion,
     categoryTitle: string
   ) => {
-    if (!requirePassword()) return;
-    if (!confirm(`Usunąć pytanie z kategorii „${categoryTitle}”?\n\n„${question.title}”`))
+    if (
+      !confirm(
+        `Usunąć pytanie z kategorii „${categoryTitle}”?\n\n„${question.title}”`
+      )
+    )
       return;
     await runMutation(
-      () => deleteQuestion(question.id, password),
+      () => deleteQuestion(question.id),
       "Usuwanie pytania…",
       "Usunięto pytanie."
     );
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    router.refresh();
   };
 
   return (
@@ -161,8 +168,7 @@ const DatabaseManager = ({
               "kategorie",
               "kategorii"
             )}{" "}
-            ·{" "}
-            {pluralize(stats.totalQuestions, "pytanie", "pytania", "pytań")}
+            · {pluralize(stats.totalQuestions, "pytanie", "pytania", "pytań")}
             {stats.totalQuestions > 0 &&
               stats.unusedQuestions !== stats.totalQuestions &&
               ` (${pluralize(stats.unusedQuestions, "nowe", "nowe", "nowych")})`}
@@ -211,33 +217,49 @@ const DatabaseManager = ({
             />
             Odśwież
           </Button>
+
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/admin">
+              <ArrowLeft className="size-4" />
+              Panel admina
+            </Link>
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            className="text-muted-foreground"
+          >
+            <LogOut className="size-4" />
+            Wyloguj
+          </Button>
         </div>
       </header>
 
-      <div className="flex w-full flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
-        <div className="relative flex min-w-56 flex-1 items-center sm:max-w-xs">
-          <Lock className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
-          <Input
-            ref={passwordInputRef}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Hasło (do dodawania i usuwania)"
-            aria-label="Hasło"
-            className="pl-9"
-          />
-        </div>
-        <p
+      {status && (
+        <div
           aria-live="polite"
           className={cn(
-            "min-h-5 flex-1 text-sm",
-            status?.isError ? "text-destructive" : "text-muted-foreground"
+            "flex w-full items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm",
+            status.isError
+              ? "border-destructive/50 bg-destructive/10 text-destructive"
+              : "bg-card text-foreground"
           )}
         >
-          {status?.message ??
-            "Wpisz hasło, aby dodawać lub usuwać kategorie i pytania."}
-        </p>
-      </div>
+          <span>{status.message}</span>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            onClick={() => setStatus(null)}
+            aria-label="Zamknij komunikat"
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      )}
 
       {activeView === "browse" ? (
         <DatabaseBrowser

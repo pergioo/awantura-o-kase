@@ -1,10 +1,15 @@
 "use server";
 
+import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 export const fetchAllCategories = async () => await prisma.category.findMany();
 
 export const fetchAvailableCategories = async () => {
+  if (!(await isAdminAuthenticated())) {
+    throw new Error("Brak autoryzacji.");
+  }
+
   const used = await prisma.question.findMany({
     where: { Game: { some: {} } },
     select: { title: true },

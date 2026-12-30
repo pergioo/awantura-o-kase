@@ -2,11 +2,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { shuffledTab } from "@/lib/shuffleTab";
 import type { DatabaseCategory } from "@/app/database/types";
 
-const DATABASE_PASSWORD = "awok";
+const UNAUTHORIZED_MESSAGE = "Brak autoryzacji. Zaloguj się ponownie.";
 
 const schema = z
   .array(
@@ -33,6 +34,10 @@ const schema = z
   .min(1);
 
 const getQuestionsDatabase = async (): Promise<DatabaseCategory[]> => {
+  if (!(await isAdminAuthenticated())) {
+    throw new Error(UNAUTHORIZED_MESSAGE);
+  }
+
   const categories = await prisma.category.findMany({
     orderBy: { title: "asc" },
     include: {
@@ -70,11 +75,8 @@ const getQuestionsDatabase = async (): Promise<DatabaseCategory[]> => {
   }));
 };
 
-const createQuestionsDatabase = async (
-  categoriesString: string,
-  password: string
-) => {
-  if (password !== DATABASE_PASSWORD) return "Złe hasło.";
+const createQuestionsDatabase = async (categoriesString: string) => {
+  if (!(await isAdminAuthenticated())) return UNAUTHORIZED_MESSAGE;
 
   let json: unknown;
   try {
@@ -108,8 +110,8 @@ const createQuestionsDatabase = async (
   return null;
 };
 
-const deleteCategory = async (categoryId: number, password: string) => {
-  if (password !== DATABASE_PASSWORD) return "Złe hasło.";
+const deleteCategory = async (categoryId: number) => {
+  if (!(await isAdminAuthenticated())) return UNAUTHORIZED_MESSAGE;
   if (!Number.isInteger(categoryId) || categoryId <= 0)
     return "Nieprawidłowe ID kategorii.";
 
@@ -138,8 +140,8 @@ const deleteCategory = async (categoryId: number, password: string) => {
   return error;
 };
 
-const deleteQuestion = async (questionId: number, password: string) => {
-  if (password !== DATABASE_PASSWORD) return "Złe hasło.";
+const deleteQuestion = async (questionId: number) => {
+  if (!(await isAdminAuthenticated())) return UNAUTHORIZED_MESSAGE;
   if (!Number.isInteger(questionId) || questionId <= 0)
     return "Nieprawidłowe ID pytania.";
 
@@ -159,8 +161,8 @@ const deleteQuestion = async (questionId: number, password: string) => {
   return error;
 };
 
-const deleteQuestionsDatabase = async (password: string) => {
-  if (password !== DATABASE_PASSWORD) return "Złe hasło.";
+const deleteQuestionsDatabase = async () => {
+  if (!(await isAdminAuthenticated())) return UNAUTHORIZED_MESSAGE;
   await prisma.$transaction([
     prisma.answer.deleteMany(),
     prisma.question.deleteMany(),

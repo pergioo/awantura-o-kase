@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
+import { fetchAvailableCategories } from "@/actions/allCategories";
 import { GuidedRound } from "@/components/GuidedRound";
 import { Status } from "@/components/Status";
 import { Timer } from "@/components/Timer";
@@ -28,6 +29,12 @@ import { INIT_BALANCE } from "@/lib/constans";
 import { formatNumber } from "@/lib/utils";
 
 import { AdminTeams } from "./AdminTeams";
+
+type CategoryOption = {
+  id: number;
+  title: string;
+  remainingQuestions: number;
+};
 
 const Page = () => {
   const game = useGameState((state) => state.game);
@@ -49,6 +56,10 @@ const Page = () => {
   const audio = useAudio();
   const [editingPot, setEditingPot] = useState(false);
   const [potInput, setPotInput] = useState("");
+  const [editingCategory, setEditingCategory] = useState(false);
+  const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [isSpinning, setIsSpinning] = useState(false);
   const [showNewTeam, setShowNewTeam] = useState(false);
   const teamsSectionRef = useRef<HTMLDivElement>(null);
@@ -59,10 +70,31 @@ const Page = () => {
     return () => clearTimeout(timeout);
   }, [isSpinning]);
 
+  useEffect(() => {
+    if (game?.question) setEditingCategory(false);
+  }, [game?.question]);
+
   const openPotEdit = () => {
     if (!game) return;
+    setEditingCategory(false);
     setPotInput(String(game.pot));
     setEditingPot(true);
+  };
+
+  const openCategoryEdit = async () => {
+    if (!game || game.question || isSpinning) return;
+    setEditingPot(false);
+    setSelectedCategoryId("");
+    setEditingCategory(true);
+    setLoadingCategories(true);
+    try {
+      const options = await fetchAvailableCategories();
+      setCategoryOptions(options);
+    } catch {
+      setCategoryOptions([]);
+    } finally {
+      setLoadingCategories(false);
+    }
   };
 
   const handlePotChange = (event: FormEvent) => {
@@ -72,12 +104,20 @@ const Page = () => {
     setEditingPot(false);
   };
 
-  const handleCategoryDraw = () => {
+  const handleCategoryDraw = (categoryId?: number) => {
     if (!game) return;
     audio.play(tracks.drawing);
     audio.playLater(tracks.category, 16000);
-    actions.drawCategory(game.id);
+    actions.drawCategory(game.id, categoryId);
     setIsSpinning(true);
+  };
+
+  const handleForcedCategorySubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const id = Number(selectedCategoryId);
+    if (!game || !Number.isInteger(id) || id <= 0) return;
+    setEditingCategory(false);
+    handleCategoryDraw(id);
   };
 
   const handleRunAnswer = () => {
@@ -138,6 +178,7 @@ const Page = () => {
     audio.pause();
     setIsSpinning(false);
     setEditingPot(false);
+    setEditingCategory(false);
     try {
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const key = sessionStorage.key(i);
@@ -224,11 +265,80 @@ const Page = () => {
             )}
           </div>
 
-          <div className="hidden border-l pl-4 sm:block">
+          <div className="border-l pl-4">
             <p className="label">Kategoria</p>
-            <p className="max-w-52 truncate text-sm font-bold">
-              {game?.category?.title ?? "—"}
-            </p>
+            {editingCategory && game && !game.question ? (
+              <form
+                onSubmit={handleForcedCategorySubmit}
+                className="mt-0.5 flex items-center gap-1"
+              >
+                <select
+                  autoFocus
+                  value={selectedCategoryId}
+                  disabled={loadingCategories}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  aria-label="Ustaw wylosowaną kategorię"
+                  className="h-8 max-w-52 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50"
+                >
+                  <option value="">
+                    {loadingCategories
+                      ? "Ładowanie…"
+                      : "Wybierz kategorię…"}
+                  </option>
+                  {categoryOptions.map((category) => (
+                    <option
+                      key={category.id}
+                      value={category.id}
+                      disabled={category.remainingQuestions === 0}
+                    >
+                      {category.title} (
+                      {category.remainingQuestions === 0
+                        ? "brak pytań"
+                        : category.remainingQuestions}
+                      )
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="submit"
+                  size="icon-xs"
+                  variant="default"
+                  disabled={!selectedCategoryId || isSpinning}
+                  aria-label="Ustaw i odpal losowanie kategorii"
+                  title="Ustaw i odpal losowanie"
+                >
+                  <Check className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => setEditingCategory(false)}
+                  aria-label="Anuluj wybór kategorii"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <p className="max-w-44 truncate text-sm font-bold sm:max-w-52">
+                  {game?.category?.title ?? "—"}
+                </p>
+                {game && !game.question && !isSpinning && (
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    onClick={openCategoryEdit}
+                    aria-label="Ustaw wylosowaną kategorię"
+                    title="Ustaw wylosowaną kategorię (z animacją)"
+                    className="text-muted-foreground"
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -299,7 +409,7 @@ const Page = () => {
             <GuidedRound
               game={game}
               isSpinning={isSpinning}
-              onDrawCategory={handleCategoryDraw}
+              onDrawCategory={() => handleCategoryDraw()}
               onStartTime={handleRunAnswer}
               onToggleTime={handleToggleTimer}
               onShowHints={handleShowHints}

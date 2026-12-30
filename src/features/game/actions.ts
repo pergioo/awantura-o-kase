@@ -53,7 +53,7 @@ const updatePot = (gameId: number, pot: number) =>
     await tx.game.update({ where: { id: gameId }, data: { pot } });
   });
 
-const drawCategory = (gameId: number) =>
+const drawCategory = (gameId: number, categoryId?: number | null) =>
   prisma.$transaction(async (tx) => {
     const game = await findActiveGame(tx, gameId);
     if (game.questionId)
@@ -66,7 +66,18 @@ const drawCategory = (gameId: number) =>
     if (!available.length)
       throw new GameError("Brak kategorii z niewykorzystanymi pytaniami.");
 
-    const winner = available[Math.floor(Math.random() * available.length)];
+    let winner = available[Math.floor(Math.random() * available.length)];
+    if (categoryId != null) {
+      if (!Number.isInteger(categoryId) || categoryId <= 0)
+        throw new GameError("Nieprawidłowe ID kategorii.");
+      const selected = available.find((category) => category.id === categoryId);
+      if (!selected)
+        throw new GameError(
+          "Wybrana kategoria nie istnieje lub nie ma już nowych pytań.",
+        );
+      winner = selected;
+    }
+
     await tx.game.update({
       where: { id: gameId },
       data: { categoryId: winner.id },

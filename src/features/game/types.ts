@@ -30,7 +30,7 @@ export interface GameState {
 export interface GameSlice extends GameState {
   initGame: () => void;
   updatePot: (gameId: number, pot: number) => void;
-  drawCategory: (gameId: number) => void;
+  drawCategory: (gameId: number, categoryId?: number) => void;
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;
@@ -52,7 +52,7 @@ export interface GameSocketEvents {
   errorMessage: (message: string) => void;
   initGame: () => void;
   updatePot: (gameId: number, pot: number) => void;
-  drawCategory: (gameId: number) => void;
+  drawCategory: (gameId: number, categoryId?: number) => void;
   initPot: (gameId: number) => void;
   drawQuestion: (gameId: number) => void;
   runAnswering: (gameId: number) => void;

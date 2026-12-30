@@ -53,8 +53,8 @@ const gameSocketEvents = ({ game, teams }: Namespaces) => {
     );
     socket.on(
       "drawCategory",
-      run(async (gameId: number) => {
-        const { winner, categories } = await drawCategory(gameId);
+      run(async (gameId: number, categoryId?: number) => {
+        const { winner, categories } = await drawCategory(gameId, categoryId);
         game.emit("categoryDrawn", winner, categories);
       })
     );
